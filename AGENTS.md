@@ -37,3 +37,4 @@
 - G1/G2/G3/G4 remain release conditions. Browser claims require installed Chrome
   and native Safari evidence; WebKit and authored fixtures do not establish
   native Safari or general product support.
+- After a feature or verification PR merges, run the Contract's post-merge documentation follow-up without a separate request: update affected `README.md`, `docs/guide/`, `docs/ko/`, examples, and `CHANGELOG.md`, run `npm run check:docs`, and open a documentation PR. Merging and publishing still need maintainer approval.
