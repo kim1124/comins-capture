@@ -4,11 +4,14 @@
 as a 620×560 PNG, not a Playground screenshot or animation. It is licensed with
 the module under MIT. It contains synthetic example data and no user content.
 
-- Source: output/benchmarks/2026-10-15-0.0.1/default-png.png.
-- Fixture/mechanics: output/benchmarks/2026-10-15-0.0.1/benchmark.mjs and server.mjs.
-- Runtime: actual Chrome 154.0.8037.98, macOS, DPR2, on 2026-10-15.
-- SHA-256 is recorded in the new candidate manifest when packaged. The copied
-  preview must remain byte-identical to the retained benchmark image.
+- Source: comins-capture 0.0.2 runtime built from this repository (`src/` is
+  unchanged since release commit 79a40ad), exported with `toBlob({format:'png'})`.
+- Fixture: the `.invoice` statement element of
+  output/benchmarks/2026-10-15-0.0.1/index.html, unchanged.
+- Runtime: actual Chrome 158.0.8127.108, macOS, DPR2, on 2026-12-13.
+- SHA-256: b375ddb08ae0d0a130b375c1b2dc492da1b34d49be865b9f99ec4df627573cec.
+- The previous preview (0.0.1 runtime, Chrome 154.0.8037.98, 2026-10-15) had
+  SHA-256 e4e0876c4a370bf32227598a9dad2b557d744658ce3f57d4bc31d1b20e9fa895.
 
 This demonstrates one authored static output. It does not establish native
 Safari, general browser/CSS support, or exact full-image pixel equality. Use the

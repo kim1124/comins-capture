@@ -2,6 +2,8 @@
 
 ## 2026-10-23 · 0.0.2 로컬 후보 인수 요약
 
+0.0.2는 이 요약 이후 2026-10-24 npm에 게시했습니다. 아래의 "현재"·미게시·다음 단계 표기는 게시 전 시점의 기록입니다.
+
 현재 checkout의 0.0.2는 로컬 미게시 후보이며 `releaseReady=false`입니다. 아래 0.0.1 게시·원격 운영 기록은 해당 버전의 역사로 보존합니다. 이번 후보의 원격 CI·게시·운영 배포는 수행하지 않았고, 승인된 local-only Comins Contract v1.12도 미게시 상태입니다.
 
 제한된 일반 block 텍스트의 SVG 축소 줄 배치 보완, 래스터 축소·이미지 paint 준비·dispose 개선과 문서 전역 vendor scrollbar 계열 CSS 유입 차단을 포함합니다. CSS 수정은 무관 확정 규칙만 제외하며 관련 변수·unknown CSS의 기존 strict 거부를 유지합니다. 일반 HTML의 모든 줄 배치·임의 CSS·브라우저 지원을 보장하지 않습니다. 상세 근거는 [SVG flow 기록](worklogs/2026-10-23-svg-flow.md), [CSS 경계 최종 인수 기록](worklogs/2026-10-23-css-boundary.md), [지원 상태](guide/support.md)를 따릅니다.

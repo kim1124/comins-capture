@@ -78,7 +78,7 @@ Canvases and application-created Blob URLs.
 
 ## Limited SVG shrinking text preservation
 
-The 2026-10-23 local candidate keeps eligible absolute-positioned single text
+Version 0.0.2 keeps eligible absolute-positioned single text
 leaves and plain block paragraphs at their original shaping size, then geometrically shrinks its paint while
 retaining the container's existing shadow and clipping path. This applies only
 to the direct foreignObject SVG path when both effective CSS scales are below 1;
@@ -106,5 +106,5 @@ The serializer preserves zoom numeric precision, but exact cancellation in the
 browser is not guaranteed at every scale. This remains a partial text-layout fix
 with no general HTML-to-vector conversion guarantee.
 Existing WebKit shadow/clip defects when externally enlarging the whole SVG remain
-separate. Native Safari and final acceptance are still pending; see
+separate. General native Safari support is not established; see
 [Browser support](08-browser-support.md).

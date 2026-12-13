@@ -1,6 +1,6 @@
 # 입력과 자원 정책
 
-0.0.1 공개 `capture()`의 정적 HTML 계약입니다. 대상은 현재 document에 연결된 양의 크기를 가진 HTMLElement여야 합니다. body/documentElement 전체·다른 document·분리된 노드는 캡처하지 않습니다. 실제 검증 범위는 [지원 상태](support.md)를 따릅니다.
+0.0.2 공개 `capture()`의 정적 HTML 계약입니다. 대상은 현재 document에 연결된 양의 크기를 가진 HTMLElement여야 합니다. body/documentElement 전체·다른 document·분리된 노드는 캡처하지 않습니다. 실제 검증 범위는 [지원 상태](support.md)를 따릅니다.
 
 ## 정적 HTML 범위
 

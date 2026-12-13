@@ -8,7 +8,18 @@ historical implementation plans and dated verification records.
 [Comins Brand](https://comins-website.vercel.app/ko/) ·
 [Capture introduction](https://comins-website.vercel.app/ko/capture/)
 
-## Single-output scope and local 0.0.2 candidate
+## Single-output scope and published 0.0.2
+
+This guide describes the 0.0.2 contract, published to npm on 2026-10-24. Static
+connected HTMLElement capture, single PNG/JPEG/Canvas/foreignObject SVG,
+conditional native WebP and ISO/JIS paper presets are implemented. The API is
+unchanged from 0.0.1. See the [support guide](user/08-browser-support.md) for
+browser versions and exact limits.
+
+### Verification records before publication
+
+The following October 21–23 results, including “pending” and “candidate” states,
+describe their dated revisions before 0.0.2 was published.
 
 The October 23 plain-block extension passed 51/51 focused cases per configuration
 and all 30 Chrome/WebKit suites. Types/build, 73 unit/6 consumer, licenses and all
@@ -23,10 +34,6 @@ suites passed. One research server test was rerun after an environment permissio
 failure. Native Safari and general SVG fidelity remain pending. The October 21
 numbers below belong to the earlier runtime.
 
-
-This guide describes the 0.0.1 contract. Static connected HTMLElement capture, single
-PNG/JPEG/Canvas/foreignObject SVG, conditional native WebP and ISO/JIS paper
-presets are implemented. The unpublished 0.0.2 candidate preserves this API.
 Chrome acceptance is bounded by recorded fixtures. The recorded 2026-10-21
 candidate passed type/build, 59 unit and 6 consumer tests, licenses/docs and 46
 research tests. Installed Chrome 155.0.8059.85 at DPR1/2 and WebKit 26.5 at DPR2
@@ -53,8 +60,7 @@ revision. Final package creation, remote CI, publication and deployment remain
 pending. See the support guide for browser versions and exact limits.
 
 JIS 치수는 공개 업체 자료와 ISO/JIS·방향별24조합 기하 검증으로 확인했습니다.
-JISC 로그인·원문 열람은 필수 조건이 아닙니다. 최종 artifact·소스 revision·
-원격 CI·게시 승인은 별도 확인 대상입니다.
+JISC 로그인·원문 열람은 필수 조건이 아닙니다.
 
 ## User guides
 

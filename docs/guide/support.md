@@ -1,6 +1,17 @@
 # 지원 범위와 검증 상태
 
-0.0.2 로컬 미게시 후보와 이전 0.0.1 검증 기록을 구분합니다. 기능 구현·브라우저 검증과 실제 registry 게시·출시 종료 상태는 별도입니다.
+## 현재 공개 버전 0.0.2
+
+0.0.2는 2026-10-24 npm에 게시한 최신 공개 버전이며 공개 API는 0.0.1과 같습니다. 게시가 모든 브라우저·CSS의 지원을 뜻하지는 않습니다.
+
+- 게시 전 자동 검증은 설치 Chrome 155.0.8059.86 DPR1·DPR2와 WebKit 26.5 DPR2의 기록된 fixture 범위입니다. WebKit은 native Safari를 대신하지 않습니다.
+- 게시 전 2026-10-24 실제 Safari 27.0.1·DPR2에서 작성 fixture 11 suite/175조건 통과를 기록했습니다. 10 suite는 먼저 통과한 결과를 재사용했고, 나머지 1 suite는 테스트 fixture 수정 후 재실행했습니다. 다른 Safari 버전·iOS·임의 CSS의 지원이나 원본 픽셀 동등을 보장하지 않습니다.
+- 일반 HTML 전체의 SVG 축소 fidelity와 WebKit의 전체 SVG 외부 확대 시 그림자·clip 문제는 해결되지 않았습니다.
+- Edge·Firefox·실제 모바일·저사양·장기 heap/native/GPU 메모리는 미검증입니다.
+
+## 게시 전 검증 기록
+
+아래 항목은 각 당시 소스·환경의 기록입니다. "최신", "현재", "미게시", "미실행", `releaseReady=false`와 남은 게시 조건은 **각 당시 리비전의 상태**이며 현재 게시 상태가 아닙니다.
 
 ## 2026-10-23 · 최종 CSS 경계 후보의 제한적 검증
 
@@ -79,7 +90,7 @@ Material Symbols의 엔진 자체 폰트 로딩을 제거하고 준비 이미지
 
 동일한 Chrome155에서 Vanilla·React StrictMode·Vue·Svelte의 출력·dispose·URL revoke·진행 중 언마운트 취소·재마운트4/4를 새로 통과했습니다. 별도 공개 타입·DOM 없는 React/Vue/Svelte SSR·소비 bundle 검사도 통과했습니다.
 
-## 0.0.1 범위
+## 제공 범위 (0.0.1·0.0.2 공통)
 
 연결된 정적 HTMLElement의 단일 PNG/JPEG·Canvas·foreignObject SVG와 네이티브 지원 시 WebP를 제공합니다. 배율·사용자 크기·ISO/JIS 용지·방향·여백·fit·align·배경을 유지합니다. 자원 준비·SVG 검증 불충족은 오류로 종료합니다.
 
@@ -93,7 +104,7 @@ Chrome 원본/2배 출력의 육안 비교는 통과했으나 crop·타일의 �
 
 과거 성공은 해당 소스·설정·의존성·fixture의 증거입니다. 이번 API·출력 정리 이후의 브라우저 검증이나 일반 보안 감사 완료를 뜻하지 않습니다.
 
-## 현재 후보 수용
+## 당시 후보 수용 기준
 
 실제 실행 Chrome 버전을 기록하고 대표 원본·기본·2배·800×600 custom·A4 300 PPI·JIS B4 landscape에서 PNG/JPEG·Canvas·SVG의 치수·내용·그림자·clip을 확인합니다. 전체 형식·브라우저 조합으로 확대하지 않습니다.
 

@@ -1,6 +1,6 @@
 # 기여 및 변경 안내
 
-Comins Capture는 독립 저장소의 미배포0.0.1 후보입니다. 최초 범위는 연결된 정적 HTMLElement와 단일 출력입니다. [출시 조건](docs/release-readiness.md)을 확인하고, 기능 확대와 버그 수정을 구분해 요청합니다.
+Comins Capture는 독립 저장소에서 개발하며 최신 npm 공개 버전은 0.0.2입니다. 현재 범위는 연결된 정적 HTMLElement와 단일 출력입니다. [출시 조건](docs/release-readiness.md)을 확인하고, 기능 확대와 버그 수정을 구분해 요청합니다.
 
 ## 준비
 

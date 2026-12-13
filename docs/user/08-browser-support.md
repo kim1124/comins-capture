@@ -2,9 +2,30 @@
 
 [한국어](../ko/08-browser-support.md) · [Documentation index](../README.md)
 
-This document distinguishes the unpublished local 0.0.2 candidate from historical
-0.0.1 evidence. Implementation, bounded browser evidence and public release
-closure are separate states.
+## Current published version 0.0.2
+
+Version 0.0.2 was published to npm on 2026-10-24 and is the latest public version.
+Its API is unchanged from 0.0.1. Publication does not establish support for every
+browser or stylesheet.
+
+- Automated checks before publication cover recorded fixtures in installed Chrome
+  155.0.8059.86 at DPR1/DPR2 and WebKit 26.5 at DPR2. WebKit is not a substitute
+  for native Safari.
+- On 2026-10-24, before publication, actual Safari 27.0.1 at DPR2 recorded 11
+  authored suites (175 checks) passing. Ten suites reused their earlier passing
+  results; the remaining suite was rerun after a test-fixture fix. This does not
+  establish other Safari versions, iOS, arbitrary CSS or source pixel equality.
+- General SVG shrinking fidelity and WebKit shadow/clip defects when externally
+  enlarging a whole SVG remain unresolved.
+- Edge, Firefox, physical mobile devices, low-end systems and long-duration
+  heap/native/GPU memory are unverified.
+
+## Verification records before publication
+
+The following results belong to their dated source/environment snapshots. Words
+such as “latest”, “current”, “unpublished”, “pending” and `releaseReady=false`, and
+the remaining publication conditions, are **historical states of those revisions**,
+not the current publication state.
 
 ## Final CSS-boundary candidate, 2026-10-23 — bounded evidence
 
@@ -198,7 +219,7 @@ complete security audit of the modified candidate. Remote CI, publication and
 deployment were not performed. The historical results below do not substitute
 for these checks of the modified candidate.
 
-## Measured candidate
+## Measured 0.0.1 candidate, 2026-10-16
 
 The reviewed runtime was checked on 2026-10-16 in actual Chrome 155.0.8059.80,
 headless on macOS at DPR 2. This is a fresh run after the engine boundary fixes;
@@ -235,16 +256,15 @@ JISC login and direct original-standard viewing are not required for this
 dimension check. The JIS normative original was not directly reviewed;
 this does not certify the entire standard. See [paper sources](04-output-options.md).
 
-Publishing still requires final artifact/source identification, remote CI and
-required-check confirmation, and explicit publication approval. Public package
-metadata alone does not establish publication or release closure.
+Each later release still requires final artifact/source identification, remote CI
+and required-check confirmation, and explicit publication approval.
 
 ## Unsupported or unverified
 
 Native Safari was excluded from the historical 0.0.1 evidence because of the
-shadow/clip failures. The bounded local candidate observation is recorded above.
+shadow/clip failures. The bounded 0.0.2 observation is recorded above.
 Edge, Firefox, physical mobile devices, low-end systems and broad CSS support
-have not been verified for this candidate. WebKit or older authored Safari
+have not been verified for 0.0.2. WebKit or older authored Safari
 fixtures do not establish native Safari support.
 
 Native/GPU and long-duration browser memory behavior were not measured.

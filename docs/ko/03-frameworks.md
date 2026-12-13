@@ -4,7 +4,7 @@
 
 # 프레임워크 연동
 
-로컬 `0.0.1`의 공개 `capture()`를 Vanilla·React·Vue·Svelte에서 소비합니다. 프레임워크별 별도 패키지나 hook export는 없으며 Core는 해당 runtime에 의존하지 않습니다.
+`0.0.2`의 공개 `capture()`를 Vanilla·React·Vue·Svelte에서 소비합니다. 프레임워크별 별도 패키지나 hook export는 없으며 Core는 해당 runtime에 의존하지 않습니다.
 
 | 환경 | 예제 | 렌더·정리 계약 |
 |---|---|---|
@@ -44,4 +44,4 @@ node scripts/framework-server.mjs output/framework-consumer/<출력된-실행-ID
 
 정적 DOM·자원 제약은 [입력 계약](05-resources.md), 출력은 [옵션 가이드](04-output-options.md)를 따릅니다.
 
-2026-10-15 소비 fixture에서 crop·타일 호출을 제거하고 전체 대상 custom 480×240 출력을 확인하도록 갱신했습니다. 위 2026-10-13 결과는 정리 전 fixture의 역사입니다. 최종 정리 후보는 실제 실행 UA Chrome 154에서 네 예제 모두 통과했습니다. 정확 runtime patch는 UA에서 미확인이며 Safari는 이번에 재실행하지 않았습니다.
+2026-10-15 소비 fixture에서 crop·타일 호출을 제거하고 전체 대상 custom 480×240 출력을 확인하도록 갱신했습니다. 위 2026-10-13 결과는 정리 전 fixture의 역사입니다. 당시 0.0.1 정리 후보는 실제 실행 UA Chrome 154에서 네 예제 모두 통과했습니다. 정확 runtime patch는 UA에서 미확인이며 Safari는 당시 재실행하지 않았습니다.

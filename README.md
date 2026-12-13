@@ -12,20 +12,14 @@ scale, custom size, or ISO/JIS paper size. WebP requires native encoder support.
 [English docs](docs/README.md) · [한국어 가이드](docs/ko/01-quick-start.md)
 · [Capture website](https://comins-website.vercel.app/ko/capture/)
 
-**0.0.1 — static HTML and single-output capture.**
+**0.0.2 — static HTML and single-output capture.**
 
-This checkout prepares an unpublished 0.0.2 quality candidate with the same API.
-Recorded local gates passed after image, paper-clipping and raster-downscale
-fixes. The 2026-10-23 local change also corrects shrinking SVG text for eligible
-absolute-positioned single text leaves and plain block paragraphs without PNG
-embedding. The frozen extension passed 73 unit/6 consumer, all 46 distinct research
-checks and 30 Chrome/WebKit suites. Docs passed after an unpackaged-link fix; see
-[verification details and limits](docs/guide/support.md). General SVG text
-fidelity and existing WebKit external-enlargement clip defects remain unresolved.
-Native Safari validation of this revision is pending. The registry install
-below remains 0.0.1. This candidate is not release-ready.
-The Capture website is a development introduction; current contracts are in
-this repository's guides.
+Version 0.0.2 was published to npm on 2026-10-24 with the same API as 0.0.1.
+It fixes image, paper-clipping and raster-downscale output and adds a bounded
+correction for shrinking SVG text. General SVG text fidelity and existing WebKit
+external-enlargement clip defects remain unresolved. Read the
+[current contracts](docs/user/09-public-api.md) and
+[verification limits](docs/user/08-browser-support.md).
 
 ![PNG of the authored statement fixture including text, table, shadows and clipping](docs/assets/capture-statement.png)
 
@@ -45,17 +39,15 @@ for its fixture, runtime and evidence limits.
 | Resources and lifecycle | Use default-deny resources, explicit origins or a Blob resolver, cancellation, timeout and disposal. |
 
 The target is ordinary static HTML. Crop, tiles, partial output, full-page capture,
-Shadow DOM, form/scroll state and PDF are outside 0.0.1. See
+Shadow DOM, form/scroll state and PDF are outside 0.0.2. See
 [input and resources](docs/user/05-resources.md).
 
 ## Installation
 
-For the registry release, install the exact version in the consuming application.
-Before the version appears on npm, use the reviewed maintainer-provided tarball:
+For the registry release, install the exact version in the consuming application:
 
 ```sh
-npm install --ignore-scripts comins-capture@0.0.1
-# Offline candidate: npm install --ignore-scripts ./comins-capture-0.0.2.tgz
+npm install --ignore-scripts comins-capture@0.0.2
 ```
 
 Use Node.js 24 or later and ESM. A browser bundler or application-owned import
@@ -136,6 +128,10 @@ defaults and clears results. `node examples/geometry.mjs` runs without a DOM.
 
 ## 0.0.1 scope
 
+Historical scope and evidence follow. The runtime results and pending steps in
+this section describe 0.0.1 before its 2026-10-16 publication. Version 0.0.2
+keeps the same scope and API.
+
 The initial release focuses on static HTML, single output, scale, custom sizes
 and ISO/JIS paper. Unfinished crop, tile and partial paths have been removed.
 Actual Chrome 155.0.8059.80 (headless, macOS/DPR2) passed 15 single-output/lifecycle/error
@@ -151,6 +147,10 @@ artifact and source identity are recorded in the checkout's release worklog.
 See [browser evidence and limits](docs/user/08-browser-support.md).
 
 ## Browser support and limits
+
+Current 0.0.2 browser evidence is summarized in
+[the support guide](docs/user/08-browser-support.md). The following October 21–23
+results and pending conditions are historical; 0.0.2 was subsequently published.
 
 The October 23 bounded SVG fix passed final type/build, 66 unit and 6 consumer
 tests, licenses/docs, 46 distinct research tests and 27 Chrome/WebKit suites.
