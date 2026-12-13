@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-13: README 미리보기 이미지를 0.0.2 런타임 출력으로 다시 만들었습니다. 런타임·공개 API는 바뀌지 않습니다.
+
 - 2026-10-23: SnapDOM 3.2.0의 문서 전역 scrollbar 계열 CSS 수집을 캡처별 원본 노드 문맥 수집으로 제한했습니다. 확실히 무관한 규칙만 제외하고, 관련·혼합·판정 불가 selector와 원본 meter/progress/slider 수집 범위 및 import/media 직렬화 의미는 유지합니다. 실제 Table CSS의 thumb:hover 회귀를 고정하고 알려진 native pseudo 뒤의 hover/active 상태만 host 상위집합으로 판정합니다. 관련 상태 규칙은 원문을 유지합니다. CSS 변수·URL/SVG 검증을 완화하지 않으며 취소·해제·수집 예산을 적용합니다. 공개 API·엔진 버전·렌더러·사이트는 변경하지 않은 로컬 미게시 후보입니다.
 
 - 2026-10-23: 일반 block의 단일 Text 한 줄·여러 줄 문단으로 SVG 축소 보정을 확장하고, 배율의 CSSOM 직렬화·Float32 정밀도 문제를 보완하는 로컬 후보를 구현했습니다. 원본 used 크기·static inset·relative 위치·전체 줄 rect 변경 감지와 캡처 이후 출력 불변성을 검증하며 PNG 내장·폰트 변경·강제 nowrap은 없습니다. 독립 검토에서 재현한 float·static 페인트 순서 회귀를 보수적 fallback으로 차단했고, 두 단계 IEEE754 상쇄도 추가했습니다. 새 회귀 51개 및 Chrome DPR1·2/WebKit DPR2 총 30/30 suite, unit73·consumer6·타입·빌드·라이선스·research46을 통과했습니다. 초기 문서 링크 실패는 수정 후 해당 검사 PASS, research listen EPERM은 해당 서버 검사만 허용 환경에서 PASS로 확인했습니다. runtime1,924파일 해시가 유지됐고 독립 검토의 추가 actionable 결함은 없습니다. 일반 배율 전체의 상쇄·기존 CSS zoom 박스 양자화·전체 SVG 외부 확대·native Safari 수용은 보장하지 않습니다.
