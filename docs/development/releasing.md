@@ -1,8 +1,8 @@
 # 최초 공개 배포 준비
 
-이 문서는 유지관리자를 위한 저장소 운영 안내입니다. 현재0.0.1은 `private:false`·미배포 후보이며 정식 공개 배포 준비가 끝난 상태가 아닙니다. 승인된 로컬 미게시 Comins Contract v1.12와 일치하는 Governance의 RELEASE_POLICY·OSS_LICENSE_POLICY·SENSITIVE_DATA_STANDARD를 기준으로 정리했습니다. 공통 정책 원본은 Governance가 소유합니다.
+이 문서는 유지관리자를 위한 저장소 운영 안내입니다. 0.0.1은 2026-10-16, 0.0.2는 2026-10-24 npm에 게시했습니다. 아래 "남은 조건"은 0.0.1 최초 게시 전 기록이며, 후속 버전에는 확정 순서와 게시 후 종료 조건을 다시 적용합니다. 승인된 로컬 미게시 Comins Contract v1.12와 일치하는 Governance의 RELEASE_POLICY·OSS_LICENSE_POLICY·SENSITIVE_DATA_STANDARD를 기준으로 정리했습니다. 공통 정책 원본은 Governance가 소유합니다.
 
-## 현재 남은 조건
+## 최초 게시 전 남은 조건
 
 용지 치수는 2026-10-16 공개 업체 자료 교차 대조와 24조합 기하 검증으로 확인했습니다. JISC 로그인·공식 원문 열람은 필수 조건이 아닙니다. 원문 직접 열람 미실시와 검증 범위는 [대조 기록](../worklogs/2026-10-16-paper-dimension-corroboration.md)을 따릅니다.
 
@@ -42,4 +42,4 @@ registry에 버전이 보이는 상태는 게시 완료 확인의 시작입니�
 
 모든 해당 확인이 끝난 뒤 종료 시각·버전·artifact·실행 결과·남은 리스크를 추가 기록합니다. 미확인 항목이 있으면 published 상태로 남기고 closed로 표시하지 않습니다. 남은 브랜치·worktree 삭제는 별도 승인 대상입니다.
 
-현 후보의 과거 기록은 [후보 준비 보고서](../worklogs/2026-10-15-0.0.1-candidate-preparation.md), 전체 근거는 [문서 목차](../README.md)에서 찾습니다.
+0.0.1 후보의 과거 기록은 [후보 준비 보고서](../worklogs/2026-10-15-0.0.1-candidate-preparation.md), 전체 근거는 [문서 목차](../README.md)에서 찾습니다.

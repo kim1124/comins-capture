@@ -49,12 +49,12 @@ npm run test:frameworks
 node scripts/framework-server.mjs output/framework-consumer/<run-id>
 ```
 
-The first command installs a packed candidate in a separate consumer and checks
+The first command installs a packed local tarball in a separate consumer and checks
 types, bundles, and DOM-free React/Vue/Svelte SSR imports. Browser execution is
 a separate step in the reported local page, usually port 6005. Import-safe SSR
 does not mean server-side capture is supported.
 
 The post-cleanup four-framework fixture passed in actual Chrome UA 154 on
 2026-10-15. Its exact patch version was not identified by that UA. Native Safari
-was not rerun for the cleaned candidate and remains excluded due to known
-shadow/clip failures. See [browser evidence](08-browser-support.md).
+was not rerun for that 0.0.1 candidate and was then excluded due to known
+shadow/clip failures. See current [browser evidence](08-browser-support.md).

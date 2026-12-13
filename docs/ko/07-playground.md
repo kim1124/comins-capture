@@ -4,7 +4,7 @@
 
 # Playground
 
-0.0.1 저장소 Playground입니다. `npm run dev`로 실행하고 localhost:6004를 엽니다. 공개 `capture()` → 검증 SVG → 출력 경로를 사용합니다. 원본 샘플은 640×420 CSS px입니다.
+0.0.2 저장소 Playground입니다. `npm run dev`로 실행하고 localhost:6004를 엽니다. 공개 `capture()` → 검증 SVG → 출력 경로를 사용합니다. 원본 샘플은 640×420 CSS px입니다.
 
 1. 형식·크기·맞춤을 선택합니다.
 2. 이미지 만들기로 결과와 실제 단위를 확인합니다.
@@ -27,6 +27,6 @@
 
 정리 이전인 2026-10-13 실제 Chrome·Safari에서 기본 PNG, A4 JPEG, SVG 용지 mm, 당시 crop+800×600, 잘못된 너비, 초기화를 확인했습니다. Chrome WebP는 생성 성공, Safari는 FORMAT_UNSUPPORTED를 표시했습니다. 세부 계약은 [출력 옵션](04-output-options.md), 브라우저 범위는 [지원](08-browser-support.md)을 참고하십시오.
 
-2026-10-15 crop UI와 옵션 전달을 제거했습니다. 과거 UI 성공은 현재 후보의 브라우저 검증을 대신하지 않습니다.
+2026-10-15 crop UI와 옵션 전달을 제거했습니다. 과거 UI 성공은 현재 버전의 브라우저 검증을 대신하지 않습니다.
 
-2026-10-15 실제 실행 UA Chrome 154에서 기본·2배·800×600 PNG, A4 JPEG, JIS B4 가로 JPEG·mm SVG를 다시 확인했습니다. crop 컨트롤은 없으며 현재 생성 옵션에도 전달하지 않습니다. Safari는 이번 정리 후보에서 재검증하지 않았습니다.
+2026-10-15 실제 실행 UA Chrome 154에서 기본·2배·800×600 PNG, A4 JPEG, JIS B4 가로 JPEG·mm SVG를 다시 확인했습니다. crop 컨트롤은 없으며 현재 생성 옵션에도 전달하지 않습니다. Safari는 당시 0.0.1 정리 후보에서 재검증하지 않았습니다.

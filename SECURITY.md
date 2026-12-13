@@ -11,7 +11,7 @@ private DOM content from examples.
 
 ## Supported Versions
 
-Version `0.0.1` is published and receives security reports and applicable fixes.
+Version `0.0.2` is the latest published version and receives security reports and applicable fixes.
 Before `1.0.0`, only the latest verified published version receives security
 fixes. Publication and the remaining release closure checks are recorded
 separately in the repository's release evidence.
