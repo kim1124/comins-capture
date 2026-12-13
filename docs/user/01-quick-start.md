@@ -2,12 +2,10 @@
 
 [한국어](../ko/01-quick-start.md) · [Documentation index](../README.md)
 
-For the registry release, install the exact 0.0.1 version. Before that version
-appears on npm, install the reviewed tarball supplied by the maintainer.
+Install the exact 0.0.2 version from the public registry.
 
 ```sh
-npm install --ignore-scripts comins-capture@0.0.1
-# Offline candidate: npm install --ignore-scripts ./comins-capture-0.0.1.tgz
+npm install --ignore-scripts comins-capture@0.0.2
 ```
 
 Use Node.js 24 or later and ESM. A browser bundler must resolve the package

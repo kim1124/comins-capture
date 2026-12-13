@@ -31,4 +31,4 @@ demonstrate crop, tiles or partial output. See [output options](04-output-option
 
 The cleaned Playground was checked in actual Chrome UA 154 on 2026-10-15 for
 default/2×/custom PNG, A4 JPEG, JIS B4 landscape JPEG and mm SVG. Native Safari
-was not rerun for this candidate. See [verification limits](08-browser-support.md).
+was not rerun for that 0.0.1 candidate. See [verification limits](08-browser-support.md).
