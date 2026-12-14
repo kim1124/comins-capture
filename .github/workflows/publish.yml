@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   verify-and-pack:
-    if: inputs.mode == 'stage' && github.ref == 'refs/heads/codex-governance-v111'
+    if: inputs.mode == 'stage' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -96,7 +96,7 @@ jobs:
 
   stage:
     needs: verify-and-pack
-    if: inputs.mode == 'stage' && github.ref == 'refs/heads/codex-governance-v111'
+    if: inputs.mode == 'stage' && github.ref == 'refs/heads/main'
     environment: npm
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -132,7 +132,7 @@ jobs:
 
   # Explicit 0.0.2 exception: prepare proof only; existing local session stages later.
   prepare-session-stage:
-    if: inputs.mode == 'prepare-session-stage' && inputs.version == '0.0.2' && github.ref == 'refs/heads/codex-governance-v111'
+    if: inputs.mode == 'prepare-session-stage' && inputs.version == '0.0.2' && github.ref == 'refs/heads/main'
     environment: npm
     permissions:
       contents: read
@@ -224,7 +224,7 @@ jobs:
 
   # This mutually exclusive route never runs verify-and-pack or stage.
   diagnose-oidc:
-    if: inputs.mode == 'diagnose-oidc' && github.ref == 'refs/heads/codex-governance-v111'
+    if: inputs.mode == 'diagnose-oidc' && github.ref == 'refs/heads/main'
     environment: npm
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -246,7 +246,7 @@ jobs:
 
   # Claims verification never exchanges a registry token or uploads a package.
   verify-oidc-claims:
-    if: inputs.mode == 'verify-oidc-claims' && github.ref == 'refs/heads/codex-governance-v111'
+    if: inputs.mode == 'verify-oidc-claims' && github.ref == 'refs/heads/main'
     environment: npm
     runs-on: ubuntu-latest
     timeout-minutes: 3

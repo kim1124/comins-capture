@@ -3,7 +3,7 @@ name: Verify
 on:
   pull_request:
   push:
-    branches: [codex-governance-v111, main]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

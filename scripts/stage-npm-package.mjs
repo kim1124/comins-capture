@@ -4,7 +4,7 @@ import {dirname, isAbsolute, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const NAME='comins-capture',VERSION='0.0.2';
-const REF='refs/heads/codex-governance-v111',REPO='kim1124/comins-capture';
+const REF='refs/heads/main',REPO='kim1124/comins-capture';
 const ARTIFACT=`./package-artifact/${NAME}-${VERSION}.tgz`;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CODES=new Set(['E401','E403','E404','ENEEDAUTH','EOTP','EPRIVATE','EINTEGRITY','ETIMEDOUT','ECONNRESET','ENOTFOUND','EAI_AGAIN','ECONNREFUSED','EACCES','EPERM','EUSAGE','EINVALIDTAGNAME']);
