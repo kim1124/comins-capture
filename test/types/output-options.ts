@@ -1,6 +1,12 @@
 import {capture, CaptureError, type CaptureSnapshot, type CaptureOptions, type ResourceOptions} from 'comins-capture';
 declare const snapshot:CaptureSnapshot;
 const options:CaptureOptions={resources:{network:'deny'}};
+const exclude:readonly string[]=['.toolbar'];
+capture(document.createElement('div'),{exclude});
+// @ts-expect-error Exclusion callbacks are not supported.
+capture(document.createElement('div'),{exclude:()=>true});
+// @ts-expect-error Exclusion is capture-level and cannot change an existing snapshot.
+snapshot.toSvg({exclude:['.toolbar']});
 const resources:ResourceOptions={resolve:async()=>undefined};
 void resources;void CaptureError;capture(document.createElement('div'),options);
 // @ts-expect-error Unimplemented partial fallback is not a public option.
@@ -11,7 +17,6 @@ snapshot.toCanvas({size:{kind:'scale',value:'device'}});
 snapshot.toCanvas({size:{kind:'paper',name:'A4',ppi:300}});
 snapshot.toSvg({size:{kind:'paper',name:'B4',system:'jis'}});
 snapshot.toBlob({format:'jpeg',quality:.9,size:{kind:'pixels',width:100,height:200}});
-// @ts-expect-error Crop is deferred beyond 0.0.1.
 snapshot.toCanvas({crop:{x:0,y:0,width:50,height:50}});
 // @ts-expect-error Tile output is deferred beyond 0.0.1.
 snapshot.tiles({tile:{width:100,height:100}});
@@ -33,3 +38,19 @@ capture(document.createElement('div'),{failure:'error'});
 
 // @ts-expect-error Standalone SVG/CSS resource preparation is deferred.
 const deferredResourceKind:import('comins-capture').ResourceKind='svg';
+
+import type {CropOptions,WatermarkOptions,WatermarkPosition,OutputMeta} from 'comins-capture';
+const crop:CropOptions={x:10.25,y:20.5,width:100.5,height:50.25};
+const position:WatermarkPosition={x:.5,y:1};
+const watermark:WatermarkOptions={kind:'text',text:'<>&',position,color:'#123',fontSizeRatio:.1};
+snapshot.toCanvas({crop,watermark});snapshot.toSvg({crop,watermark:null});snapshot.toBlob({format:'svg',crop,watermark:{kind:'image',source:new Blob(),widthRatio:.2}});
+declare const output:OutputMeta;
+const cropMeta:Readonly<import('comins-capture').Rect>|undefined=output.cropRect;
+const markMeta:Readonly<import('comins-capture').Rect>|undefined=output.watermarkRect;
+void cropMeta;void markMeta;
+// @ts-expect-error image watermark accepts Blob only.
+snapshot.toCanvas({watermark:{kind:'image',source:'https://example.com/a.png'}});
+// @ts-expect-error text watermark cannot contain image fields.
+snapshot.toSvg({watermark:{kind:'text',text:'hello',widthRatio:.2}});
+// @ts-expect-error crop is output-only.
+capture(document.createElement('div'),{crop});

@@ -4,7 +4,44 @@
 
 # 단일 출력 옵션
 
-2026-10-15의 0.0.1 후보 구현 기준. 모든 출력은 같은 검증 SVG에서 생성하며 원본 DOM을 다시 캡처하지 않습니다. crop·타일 API는 없습니다.
+## 0.0.3 로컬 후보: crop·워터마크
+
+2026-11-05 로컬 미게시 후보의 계약입니다. 이전 공개 버전은 0.0.2이며 아래 기능은 그 설치본에 포함되지 않습니다. 현재 후보의 브라우저 인수·출시 완료를 의미하지 않습니다.
+
+`toSvg`, `toCanvas`, `toBlob` 모두 출력별 `crop`과 `watermark`를 받습니다. 순서는 **원본 crop → size·용지 여백·fit·align·배경 → 워터마크**입니다. 같은 불변 snapshot을 재사용하며 원본 DOM을 다시 캡처하거나 줄바꿈을 crop 크기에 맞춰 재계산하지 않습니다.
+
+- `crop:{x,y,width,height}`는 snapshot 로컬 CSS px입니다. 문서/화면 좌표·DPR 픽셀이 아닙니다. 생략은 원본 전체이며 소수를 유지합니다. x/y는 0 이상, width/height는 양수이고 모든 값은 유한한 안전 범위의 수여야 합니다. 우/하단은 원본 경계 이하여야 하며 정확한 경계는 허용합니다. null·누락 필드·추가 key·범위 초과는 `INVALID_OPTIONS/output`입니다. 자동 clamp·epsilon 허용은 없습니다.
+- 기본 raster 크기는 crop 각 변을 `floor(변×배율+0.5)`로 반올림하고, 기본 SVG는 소수 CSS 크기를 유지합니다. 640×420 원본의 `{x:10.25,y:20.5,width:100.5,height:50.25}`는 기본 raster 101×50, 2배 201×101, 기본 SVG 100.5×50.25입니다. `sourceRect`는 전체 원본을 유지합니다.
+- 워터마크는 출력마다 text 또는 image 하나입니다. 생략/`null`은 모듈 추가 계층을 해제합니다. 원본 이미지·DOM에 이미 존재하는 워터마크를 제거하지 않습니다. setter·누적·반복·회전·임의 CSS/HTML은 없습니다.
+
+| 옵션 | 기본값 | 범위·의미 |
+|---|---|---|
+| position | `{x:1,y:1}` | 각 값 0~1. inset 안의 가용 영역과 워터마크 박스의 같은 정규화 지점을 맞춤 |
+| opacity | 0.25 | 0~1 |
+| insetRatio | 0.02 | 0 이상 0.5 미만, 출력 짧은 변 기준 |
+| text.fontSizeRatio | 0.04 | 0 초과 1 이하, 출력 짧은 변 기준 |
+| text.color | `#000000` | `#RGB` 또는 `#RRGGBB`만 허용 |
+| image.widthRatio | 0.20 | 0 초과 1 이하, 출력 짧은 변 기준. 높이는 원래 종횡비 |
+
+`kind:'text'`의 text는 한 줄 1~256 Unicode code point입니다. 공백뿐인 값·단독 surrogate·C0/C1·줄/문단 분리자·방향 제어문자를 거부합니다. `<>&`는 문자 그대로 출력합니다. 고정 generic sans-serif와 실제 글자 bounding box를 사용하며 웹폰트/네트워크를 새로 준비하지 않습니다. 브라우저·OS 간 동일 글리프 픽셀은 보증하지 않습니다.
+
+`kind:'image'`의 source는 native Blob이며 PNG/JPEG/WebP만 허용합니다. URL·data/blob URL 문자열·HTMLImageElement·SVG·GIF는 받지 않습니다. encoded 크기 0 초과 16,000,000 bytes 이하, decode한 자연 크기 각 변 8192·면적 32,000,000 이하입니다. resolver/network는 출력에서 호출하지 않습니다. 잘못된 옵션·Blob brand는 `INVALID_OPTIONS/output`, 미지원 MIME은 `RESOURCE_UNVERIFIABLE/output`, decode 실패는 `RESOURCE_FAILED/output`, 바이트·자연 크기 한도는 `OUTPUT_LIMIT/output`입니다. MIME 표기만으로 이미지 유효성을 인정하지 않습니다. decoder 내부 메모리의 할당 전 제한은 보증하지 않습니다.
+
+opacity가 0보다 큰 이미지 워터마크는 magic-bytes.js 1.13.1로 처음 64 bytes의 signature가 선언 PNG/JPEG/WebP MIME과 일치하는지 검사한 뒤 브라우저 전체 decode를 수행합니다. 불일치는 `RESOURCE_UNVERIFIABLE/output`입니다. 라이브러리 분류와 decode를 함께 사용하며 완전한 파일 구조 검증이나 모든 polyglot의 부재를 보증하지 않습니다. opacity 0은 기존 계약대로 brand·MIME·크기·수치만 검사하고 읽기·분류·decode는 하지 않습니다.
+
+워터마크는 contentRect가 아닌 최종 viewport 기준이어서 용지 여백에도 놓일 수 있습니다. `L=min(width,height)`, `inset=L*insetRatio`이고 x는 `inset+(width-2*inset-markWidth)*position.x`입니다(y도 동일). 숫자는 raster px 또는 SVG viewBox unit이며 mm 측정 환산은 96/25.4입니다. 표시 박스 각 변과 text font size는 CSS px 환산 후 1 이상이어야 하며 가용 영역보다 크면 `INVALID_OPTIONS/output`입니다. 자동 축약·줄바꿈·압축은 없습니다.
+
+opacity 0도 옵션·텍스트·숫자·Blob brand/MIME/size를 검사하지만 읽기·decode·측정·합성은 생략합니다. 이때와 생략/null에는 `watermarkRect` key가 없습니다. `cropRect`는 crop을 명시한 경우만 추가되며 원본 CSS px이고 `watermarkRect`는 실제 합성한 박스의 출력 unit입니다. 기존 `contentRect`는 원본 콘텐츠 영역을 의미합니다.
+
+```js
+const marked = await snapshot.toBlob({
+  format:'png', crop:{x:40,y:60,width:480,height:300},
+  watermark:{kind:'text',text:'COMINS PREVIEW'},
+});
+const clean = await snapshot.toSvg({watermark:null});
+```
+
+옵션은 출력 호출 시 복사하며 워터마크를 snapshot에 캐시하지 않습니다. 출력은 순차 실행하고 겹치면 BUSY입니다. 취소 ABORTED·timeout TIMEOUT·dispose DISPOSED를 유지하며 늦게 끝나는 decode/encode가 정리될 때까지 잠금을 유지할 수 있습니다. snapshot은 finally에서 dispose하고 반환 Canvas·앱 Blob URL은 호출자가 해제합니다. 작은 crop이라도 full-source 중간 Canvas가 한도를 넘으면 OUTPUT_LIMIT일 수 있습니다. 타일·partial·capture 단계 crop은 제공하지 않습니다.
 
 ## 크기·용지
 
@@ -33,7 +70,7 @@ JIS 치수는 [TAKEO의 JIS P0138 치수표](https://takeopaper.com/knowledge/sp
 
 ## 배치·포맷
 
-원본 전체 → 출력 크기·용지 여백 → fit·align 순서로 계산합니다. fit 기본 contain, align 기본 `{x:0.5,y:0.5}`입니다. cover는 넘친 부분을 출력 영역에서 자르고 stretch는 축별 배율을 적용합니다. align 값은 0~1입니다.
+원본 crop → 출력 크기·용지 여백 → fit·align → 워터마크 순서로 계산합니다. fit 기본 contain, align 기본 `{x:0.5,y:0.5}`입니다. cover는 넘친 부분을 출력 영역에서 자르고 stretch는 축별 배율을 적용합니다. align 값은 0~1입니다.
 
 background 기본 투명, JPEG만 기본 흰색입니다. #RGB/#RGBA/#RRGGBB/#RRGGBBAA, 16개 기본 CSS 색상명(소문자), transparent·null을 받습니다. JPEG의 명시적 투명 배경과 임의 CSS 함수·URL은 거부합니다.
 
@@ -53,7 +90,7 @@ const svg = await snapshot.toSvg({size:{kind:'paper',name:'A4'}});
 
 각 Canvas는 한 변 8192 px·면적 32,000,000 px 이내입니다. 초과 시 OUTPUT_LIMIT이며 자동 축소·분할하지 않습니다. 기존 direct foreignObject/XHTML div·CSS zoom 경로에서 두 축 모두 1 이하이며 적어도 한 축이 1 미만인 래스터 출력은 원본을 배율1 Canvas로 확정한 뒤 축소합니다. 이때 원본의 소수 크기를 각각 올림한 중간 Canvas에도 같은 한도를 할당 전에 검사하므로 최종 출력이 작아도 OUTPUT_LIMIT일 수 있습니다. 실제 이 분기에서만 적용하며 capture 입력 전체의 새 제한은 아닙니다. 소수 원본 크기는 최종 source crop에 유지하고 임시 Canvas는 작업별 finally에서 해제합니다. 기존 reciprocal 경로·실효 배율1·확대는 유지합니다. SVG 축소는 아래 제한된 텍스트 보정을 적용하며, 일반 텍스트 전체의 줄 배치 보존을 보증하지 않습니다. 반환 Canvas와 소비자가 생성한 Blob URL은 소비자가 해제합니다.
 
-출력 meta는 캡처 meta에 width/height/unit(px·css-px·mm), mime, contentRect를 추가합니다. sourceRect는 원본 CSS 영역입니다. crop·totalWidth·totalHeight·타일 메타데이터는 제거했습니다.
+출력 meta는 캡처 meta에 width/height/unit(px·css-px·mm), mime, contentRect를 추가합니다. sourceRect는 원본 CSS 영역입니다. 명시적 crop의 cropRect와 실제 워터마크의 watermarkRect가 선택적으로 추가됩니다. totalWidth·totalHeight·타일 메타데이터는 없습니다.
 
 ## SVG 축소의 제한된 텍스트 보존
 

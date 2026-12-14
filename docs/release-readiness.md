@@ -1,5 +1,9 @@
 # 최초 출시 범위와 완료 기준
 
+## 2026-11-05 · 0.0.3 로컬 실행 중
+
+crop·워터마크·제한된 선택자 제외·예제를 구현 중이다. 최신 범위와 검증은 [Goal](development/2026-11-05-capture-v003-goal.md), [작업 기록](worklogs/2026-11-05-v003.md)을 따른다. native Safari는 Mac 잠금 및 사용자 해제 불가로 미실행이며 출시 완료가 아니다. 아래 0.0.2 후보 보류 기록은 역사 상태다. 더 최근 2026-10-24 공개 출시 종료 기록은 로컬 `output/verification/2026-10-24-public-release-closure/followup-closure-summary.json`에 있다. 이번 작업은 npm 현재 상태를 재조회하거나 공개 게시를 수행하지 않는다.
+
 ## 2026-10-24 · 0.0.2 로컬 후보 현재 판정
 
 **범위 한정 검증 완료, 출시 보류(`releaseReady=false`)**입니다. 기준은 [Draft PR #5](https://github.com/kim1124/comins-capture/pull/5)의 head `7d1bf97433edd1d33bcccd43f0a649742c07558e`이며, 후속 native fixture·작업 리포트·본 문서의 로컬 미커밋 변경은 이 PR/CI에 포함되지 않았습니다. 공개 0.0.1 게시 이력과 구분하며 승인된 local-only Contract v1.12는 미게시 상태입니다. 이번 문서 갱신은 아래 기록을 재사용하고 문서 검사만 수행합니다.

@@ -1,5 +1,7 @@
 # Output Options
 
+The local 0.0.3 candidate uses magic-bytes.js 1.13.1 to match the first 64 encoded bytes of a nonzero-opacity image watermark against its declared PNG/JPEG/WebP MIME, then requires browser decoding and natural-size validation. A signature mismatch returns RESOURCE_UNVERIFIABLE/output. This is not complete structural validation or a guarantee against every polyglot. Zero opacity validates brand/MIME/size/options without reading or classifying bytes.
+
 [한국어](../ko/04-output-options.md) · [Documentation index](../README.md)
 
 All output methods return `{value, meta}` and reuse the same validated SVG.
@@ -12,6 +14,43 @@ Call methods sequentially before disposing the snapshot.
 | Raster paper | `{kind:'paper', name, system?, orientation?, ppi?, marginMm?}` | ISO, portrait, 300 PPI, zero margins |
 | SVG | `{kind:'css', width, height}` | Source CSS dimensions |
 | SVG paper | `{kind:'paper', name, system?, orientation?, marginMm?}` | mm dimensions and matching numeric viewBox; no PPI |
+
+## Crop and watermark: local 0.0.3 candidate
+
+This is the unpublished 2026-11-05 local candidate contract. The previous published version is 0.0.2; these additions are not part of that installation. Browser acceptance and release completion remain separate.
+
+`toSvg`, `toCanvas` and `toBlob` accept per-output `crop` and `watermark`. Processing order is **source crop → size, paper margins, fit, alignment and background → watermark**. Outputs reuse the immutable snapshot without recapturing or reflowing the source DOM.
+
+- `crop:{x,y,width,height}` uses snapshot-local CSS pixels, not document/screen coordinates or DPR pixels. Omission selects the full source. Fractions are retained; all values must be finite safe-range numbers, x/y nonnegative and width/height positive. Right/bottom must be within the source; exact edges are allowed. Null, missing/extra fields and out-of-bounds rectangles return `INVALID_OPTIONS/output`. No clamp or epsilon is applied.
+- Default raster dimensions round each crop side with `floor(side*scale+0.5)`; default SVG retains fractional CSS dimensions. A 640×420 source cropped to `{x:10.25,y:20.5,width:100.5,height:50.25}` gives 101×50 raster, 201×101 at 2×, and 100.5×50.25 SVG. `sourceRect` remains the full source.
+- Each output has at most one text or image watermark. Omission/`null` removes the module-added overlay for that output. It does not remove marks already in the source. There is no setter, accumulated layer, repetition, rotation or arbitrary HTML/CSS.
+
+| Option | Default | Range / meaning |
+| --- | --- | --- |
+| position | `{x:1,y:1}` | Each value 0–1; align the same normalized point of the inset viewport and watermark box |
+| opacity | 0.25 | 0–1 |
+| insetRatio | 0.02 | At least 0, below 0.5; relative to the shorter output side |
+| text.fontSizeRatio | 0.04 | Above 0, at most 1; relative to the shorter output side |
+| text.color | `#000000` | Only `#RGB` or `#RRGGBB` |
+| image.widthRatio | 0.20 | Above 0, at most 1; relative to the shorter output side; original aspect ratio |
+
+`kind:'text'` requires one line of 1–256 Unicode code points. Whitespace-only values, lone surrogates, C0/C1 controls, line/paragraph separators and directional controls are rejected. `<>&` remain literal text. Fixed generic sans-serif and actual measured glyph bounds are used, with no new webfont preparation or network request. Identical glyph pixels across OS/browser environments are not guaranteed.
+
+`kind:'image'` requires a native Blob of PNG/JPEG/WebP bytes. URL/data/blob URL strings, HTMLImageElement, SVG and GIF are not accepted. Encoded size must be above 0 and at most 16,000,000 bytes; decoded natural dimensions must be at most 8192 per side and 32,000,000 pixels. Output does not call the resource resolver or network policy. Invalid options/Blob brand return `INVALID_OPTIONS/output`; unsupported MIME returns `RESOURCE_UNVERIFIABLE/output`; decode failure returns `RESOURCE_FAILED/output`; byte/natural-size limits return `OUTPUT_LIMIT/output`. MIME alone does not validate an image. Decoder-internal allocation limits are not guaranteed.
+
+Placement uses the final viewport, including paper margins, rather than contentRect. With `L=min(width,height)` and `inset=L*insetRatio`, x is `inset+(width-2*inset-markWidth)*position.x`; y follows the same rule. Units are raster px or SVG viewBox units, with 96/25.4 CSS px per mm for measurement. Visible box sides and text font size must each be at least one CSS pixel after conversion. Oversized marks return `INVALID_OPTIONS/output`; no truncation, wrapping or compression is applied.
+
+Opacity 0 still validates structure, text, numbers and Blob brand/MIME/size, but skips reading, decode, measurement and composition. As with omitted/null marks, `watermarkRect` is absent. `cropRect` appears only for explicit crop and uses source CSS pixels. `watermarkRect` describes the composed box in output units; `contentRect` continues to describe source content.
+
+```js
+const marked = await snapshot.toBlob({
+  format:'png', crop:{x:40,y:60,width:480,height:300},
+  watermark:{kind:'text',text:'COMINS PREVIEW'},
+});
+const clean = await snapshot.toSvg({watermark:null});
+```
+
+Options are copied at output invocation; prepared marks are not cached in the snapshot. Run outputs sequentially: overlapping work returns BUSY. Cancellation, timeout and disposal retain ABORTED, TIMEOUT and DISPOSED; cancellation-ignoring decode/encode can retain the lock until cleanup finishes. Dispose the snapshot in finally; callers own returned Canvases and their Blob URLs. A small crop can still exceed full-source intermediate Canvas limits. Tiles, partial output and capture-level crop are not provided.
 
 ## Paper dimensions
 
@@ -51,7 +90,7 @@ const svg = await snapshot.toSvg({size:{kind:'paper', name:'A4'}});
 
 ## Layout, formats, and limits
 
-Layout applies the output dimensions, margins, then fit and alignment.
+Layout applies source crop, output dimensions, margins, fit/alignment and then watermark.
 `fit` defaults to contain; cover clips overflow and stretch scales each axis.
 `align` defaults to `{x:0.5,y:0.5}` and accepts values from 0 to 1.
 
@@ -106,5 +145,5 @@ The serializer preserves zoom numeric precision, but exact cancellation in the
 browser is not guaranteed at every scale. This remains a partial text-layout fix
 with no general HTML-to-vector conversion guarantee.
 Existing WebKit shadow/clip defects when externally enlarging the whole SVG remain
-separate. Native Safari and final acceptance are still pending; see
+separate. Current 0.0.3 native Safari and final acceptance are still pending; see
 [Browser support](08-browser-support.md).

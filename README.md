@@ -12,20 +12,16 @@ scale, custom size, or ISO/JIS paper size. WebP requires native encoder support.
 [English docs](docs/README.md) · [한국어 가이드](docs/ko/01-quick-start.md)
 · [Capture website](https://comins-website.vercel.app/ko/capture/)
 
-**0.0.1 — static HTML and single-output capture.**
+**0.0.3 — local unpublished candidate: crop, watermark and element exclusion.**
 
-This checkout prepares an unpublished 0.0.2 quality candidate with the same API.
-Recorded local gates passed after image, paper-clipping and raster-downscale
-fixes. The 2026-10-23 local change also corrects shrinking SVG text for eligible
-absolute-positioned single text leaves and plain block paragraphs without PNG
-embedding. The frozen extension passed 73 unit/6 consumer, all 46 distinct research
-checks and 30 Chrome/WebKit suites. Docs passed after an unpackaged-link fix; see
-[verification details and limits](docs/guide/support.md). General SVG text
-fidelity and existing WebKit external-enlargement clip defects remain unresolved.
-Native Safari validation of this revision is pending. The registry install
-below remains 0.0.1. This candidate is not release-ready.
-The Capture website is a development introduction; current contracts are in
-this repository's guides.
+The previous published version is 0.0.2 (recorded release closure: 2026-10-24).
+This checkout adds per-output source crop, text or native PNG/JPEG/WebP Blob
+watermark, and restricted selector exclusion. It has not been published or
+deployed. Read the [current contracts](docs/user/09-public-api.md) and
+[verification limits](docs/user/08-browser-support.md). Current native Safari
+acceptance is unverified because the Mac is locked; WebKit is not a substitute.
+The Capture website is a development introduction; repository guides define
+this candidate's contract.
 
 ![PNG of the authored statement fixture including text, table, shadows and clipping](docs/assets/capture-statement.png)
 
@@ -41,21 +37,23 @@ for its fixture, runtime and evidence limits.
 | Scale and custom size | Compare CSS 1×, 2×, captured device DPR and custom 800×600 output. |
 | ISO/JIS paper | Select A3/A4/A5/B3/B4/B5, orientation and margins. Raster defaults to 300 PPI; SVG uses mm. |
 | Layout and background | Compare contain, cover, stretch and backgrounds. APIs also expose alignment and encoder quality. |
+| Crop and watermark | Crop in source CSS px; add one text or PNG/JPEG/WebP Blob watermark per output. Omit/null to export without the module overlay. |
+| Element exclusion | Preserve space for a restricted independent block while omitting its subtree; full input/resource checks still apply. |
 | Snapshot reuse | Export several formats from one validated SVG without recapturing the source. |
 | Resources and lifecycle | Use default-deny resources, explicit origins or a Blob resolver, cancellation, timeout and disposal. |
 
-The target is ordinary static HTML. Crop, tiles, partial output, full-page capture,
-Shadow DOM, form/scroll state and PDF are outside 0.0.1. See
+The target is ordinary static HTML. Tiles, partial output, full-page capture,
+Shadow DOM, form/scroll state and PDF remain outside the candidate scope. See
 [input and resources](docs/user/05-resources.md).
 
 ## Installation
 
 For the registry release, install the exact version in the consuming application.
-Before the version appears on npm, use the reviewed maintainer-provided tarball:
+The local 0.0.3 candidate is separate from the previous published installation:
 
 ```sh
-npm install --ignore-scripts comins-capture@0.0.1
-# Offline candidate: npm install --ignore-scripts ./comins-capture-0.0.2.tgz
+npm install --ignore-scripts comins-capture@0.0.2
+# Use this checkout for local 0.0.3 candidate development.
 ```
 
 Use Node.js 24 or later and ESM. A browser bundler or application-owned import
@@ -65,6 +63,8 @@ framework peer dependencies. Your application supplies its framework runtime.
 ## Quick Start
 
 Call capture after the target has rendered. Keep controls outside the target.
+For candidate crop, text/image watermark, clean output and exclusion usage, see
+the checkout-only `examples/watermark-crop.mjs` and `examples/README.md`.
 
 ```js
 import {capture} from 'comins-capture';
@@ -136,6 +136,9 @@ defaults and clears results. `node examples/geometry.mjs` runs without a DOM.
 
 ## 0.0.1 scope
 
+Historical scope and evidence follow. “Pending”, “unpublished” and browser states
+in these records describe their dated revisions, not the current 0.0.3 candidate.
+
 The initial release focuses on static HTML, single output, scale, custom sizes
 and ISO/JIS paper. Unfinished crop, tile and partial paths have been removed.
 Actual Chrome 155.0.8059.80 (headless, macOS/DPR2) passed 15 single-output/lifecycle/error
@@ -151,6 +154,10 @@ artifact and source identity are recorded in the checkout's release worklog.
 See [browser evidence and limits](docs/user/08-browser-support.md).
 
 ## Browser support and limits
+
+Current 0.0.3 browser acceptance is recorded separately in
+[the support guide](docs/user/08-browser-support.md). The following October 21–23
+results and pending conditions are historical; 0.0.2 was subsequently published.
 
 The October 23 bounded SVG fix passed final type/build, 66 unit and 6 consumer
 tests, licenses/docs, 46 distinct research tests and 27 Chrome/WebKit suites.

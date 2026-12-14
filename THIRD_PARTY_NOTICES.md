@@ -11,3 +11,14 @@ Comins Capture includes a modified internal copy of **@zumer/snapdom 3.2.0**, li
 Comins modifies five functions in this fixed distribution to inject a call-owned shallow clone factory and prepared image lookup for CSS background/mask and pseudo content, to disable Material icon rasterization that would independently acquire fonts, and to collect vendor scrollbar/meter/progress/slider CSS per capture against its original inspected nodes instead of using a document-global CSS cache. Only definitely unrelated rules are excluded; mixed and unknown selectors retain the original rule. The adapter also disables stock image compression to preserve prepared resource bytes. This is a Comins modification, not an upstream API or an upstream endorsement. Other acquisition paths require adapter restrictions and verification.
 
 The original package remains a separately installed dependency for the existing development adapter and build input. TypeScript is a development tool and is not copied into the runtime component.
+
+## magic-bytes.js 1.13.1
+
+Capture includes the MIT-licensed runtime modules from https://github.com/LarsKoelpin/magic-bytes, supplied from https://registry.npmjs.org/magic-bytes.js/-/magic-bytes.js-1.13.1.tgz.
+
+- Included component: `dist/output/vendor/image-format.js`
+- Original copyright and permission notice: `dist/output/vendor/LICENSE`
+- Source and generated hashes: `dist/output/vendor/provenance.json`
+- Modification: original modules are enclosed unchanged in static CommonJS factories with a private ESM predicate. No custom file-format parser is added. No registration API or external module lookup is exposed.
+
+The classifier checks the declared PNG/JPEG/WebP watermark MIME against recognized prefix signatures; browser decode and natural-size validation remain mandatory. Signature classification does not prove complete file validity or absence of every possible polyglot.

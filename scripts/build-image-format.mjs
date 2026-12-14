@@ -1,0 +1,11 @@
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {createImageFormatSupply,imageFormatInputs} from './image-format-supply.mjs';
+const root=new URL('../',import.meta.url),source=new URL('node_modules/magic-bytes.js/',root);
+const manifest=JSON.parse(await readFile(new URL('package.json',source),'utf8'));
+const files=Object.fromEntries(await Promise.all(Object.keys(imageFormatInputs).map(async path=>[path,await readFile(new URL(path,source),'utf8')])));
+const result=createImageFormatSupply(files,manifest.version),output=new URL('dist/output/vendor/',root);
+await mkdir(output,{recursive:true});
+await writeFile(new URL('image-format.js',output),result.code);
+await writeFile(new URL('LICENSE',output),result.license);
+await writeFile(new URL('provenance.json',output),JSON.stringify(result.provenance,null,2)+'\n');
+console.log('Fixed image-format classifier and required license generated.');

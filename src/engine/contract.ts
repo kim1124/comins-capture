@@ -1,3 +1,5 @@
+import type {ManagedOperation} from '../lifecycle/operation.js';
+import type {NormalizedWatermark,PreparedWatermark} from '../output/watermark.js';
 import type { LayoutPlan } from '../geometry/layout.js';
 import type { Size, Diagnostic } from '../types.js';
 /** Internal contract; engine-specific objects must not cross this boundary. */
@@ -23,6 +25,7 @@ export interface PlainTextRun {
 /** Output rendering accepts only the immutable value returned by verification. */
 export interface VerifiedSvg { readonly svg: string; readonly sourceSize: Readonly<Size>;readonly textRuns?:readonly PlainTextRun[] }
 export interface SvgRenderer {
-  serialize(output: VerifiedSvg, layout: LayoutPlan): string;
-  render(output: VerifiedSvg, context: OperationContext, layout: LayoutPlan): Promise<HTMLCanvasElement>;
+  prepareWatermark?(input:NormalizedWatermark|null,layout:LayoutPlan,context:ManagedOperation):Promise<PreparedWatermark|null>;
+  serialize(output: VerifiedSvg, layout: LayoutPlan, watermark?:PreparedWatermark|null): string;
+  render(output: VerifiedSvg, context: OperationContext, layout: LayoutPlan, watermark?:PreparedWatermark|null): Promise<HTMLCanvasElement>;
 }

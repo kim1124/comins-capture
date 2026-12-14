@@ -1,5 +1,7 @@
 # Input and Resources
 
+For a matching exclusion, original source classes using the engine's `c` plus digits namespace are rejected with UNSUPPORTED_CONTENT/prepare because generated style ownership would be ambiguous. This additional restriction does not apply to omitted, empty or unmatched exclusion rules.
+
 [한국어](../ko/05-resources.md) · [Documentation index](../README.md)
 
 The target must be a positive-size HTMLElement connected to the current
@@ -22,6 +24,15 @@ for every CSS property or element.
 | fixed/sticky, moved scroll state, backdrop-filter, active animation | UNSUPPORTED_CONTENT |
 | Capture-root transform/zoom, vertical writing | UNSUPPORTED_CONTENT |
 | Closed Shadow DOM | Unsupported; platform detection cannot be guaranteed |
+
+## Element exclusion: local 0.0.3 candidate
+
+`capture(target,{exclude:['.toolbar']})` replaces matching subtrees with empty fixed-size boxes after complete inspection, resource preparation and SVG validation. It preserves measured layout space without mutating source DOM/styles. A different policy requires a new capture.
+
+- `exclude?: readonly string[]` defaults to omission: at most 32 CSS selectors, each nonblank and at most 512 characters. The list is copied/frozen before ready; matches are resolved on the source after ready. Empty lists, no matches and display:none nodes already omitted by inspection are no-ops; nested matches merge into the outermost match. Invalid syntax or matching the capture root returns `INVALID_OPTIONS/prepare`.
+- Targets require positive dimensions, static/relative positioning, zero margins and block/flow-root display. They must already establish an independent formatting context through flow-root or hidden/auto/scroll overflow on both axes. Existing zero-scroll requirements remain. The target and ancestors through the capture root require ordinary block/flow-root layout without transforms, zoom, floats, columns or vertical writing. Inline/table/flex/grid contexts return `UNSUPPORTED_CONTENT/prepare`. The new exclusion constraint does not extend beyond the capture root.
+- Full input allowlists, source-change checks and resource policies still apply. Excluded input/button/canvas/Shadow DOM remain unsupported; excluded images still need resolver/network authorization. Exclusion does not bypass default-deny. Use static ordinary HTML for an example toolbar rather than buttons.
+- Replacement boxes omit original id/class/title/alt, text, images, descendants and pseudo content. Text/images/styles shared with surviving nodes remain. This is output omission, not secure erasure or privacy anonymization of source pages, intermediate resources, fonts or accessible DOM.
 
 ## Network policy
 

@@ -1,6 +1,6 @@
 # 입력과 자원 정책
 
-0.0.1 공개 `capture()`의 정적 HTML 계약입니다. 대상은 현재 document에 연결된 양의 크기를 가진 HTMLElement여야 합니다. body/documentElement 전체·다른 document·분리된 노드는 캡처하지 않습니다. 실제 검증 범위는 [지원 상태](support.md)를 따릅니다.
+0.0.3 로컬 미게시 후보의 정적 HTML 계약입니다. 이전 공개 버전은 0.0.2입니다. 대상은 현재 document에 연결된 양의 크기를 가진 HTMLElement여야 합니다. body/documentElement 전체·다른 document·분리된 노드는 캡처하지 않습니다. 실제 검증 범위는 [지원 상태](support.md)를 따릅니다.
 
 ## 정적 HTML 범위
 
@@ -18,6 +18,16 @@
 | 닫힌 Shadow DOM | 지원 밖. 플랫폼상 존재 감지 보장 불가 |
 
 버튼·입력·저장 링크는 캡처 대상 밖에 둡니다. 레이아웃·이미지 decode·프레임워크 flush를 완료한 후 capture를 호출합니다. 준비 중 자원을 누락하거나 부분 성공을 반환하지 않습니다.
+
+## 요소 제외: 0.0.3 로컬 후보
+
+`capture(target,{exclude:['.toolbar']})`는 검사·자원 준비·SVG 검증을 마친 뒤 일치하는 subtree를 빈 고정 크기 박스로 교체합니다. 원본 DOM·스타일은 수정하지 않고 측정된 박스 공간을 유지합니다. 다른 제외 정책에는 새 capture가 필요합니다.
+
+- `exclude?: readonly string[]`는 기본 생략입니다. 최대 32개, 각각 공백 외 문자가 있는 길이 512 이하 CSS selector이며 ready 이전에 복사·freeze합니다. ready 이후 원본에서 대상을 확정합니다. 빈 목록·미일치·기존 검사에서 빠지는 display:none은 no-op이고 중첩 일치는 최상위로 병합합니다. 잘못된 selector·capture root 일치는 `INVALID_OPTIONS/prepare`입니다.
+- 대상은 양의 크기·static/relative·사방 margin 0의 block/flow-root여야 합니다. flow-root 또는 양축 overflow hidden/auto/scroll로 독립 formatting context를 형성해야 하며 기존 scroll 위치 0 조건도 유지합니다. 대상과 capture root까지 조상은 transform/zoom/float/다단/세로 쓰기 없이 일반 block/flow-root 문맥이어야 합니다. inline/table/flex/grid 문맥은 `UNSUPPORTED_CONTENT/prepare`입니다. capture root 바깥 조상으로 새 제외 제약을 확장하지 않습니다.
+- 입력 allowlist·원본 변경 검사·리소스 정책을 그대로 적용합니다. 제외한 input/button/canvas/Shadow DOM도 미지원이고, 제외 이미지도 resolver/network 정책을 통과해야 합니다. 제외는 default-deny 우회가 아닙니다. 예제 toolbar는 버튼 대신 정적 일반 HTML로 구성합니다.
+- 실제 제외 대상이 있고 원본 검사 노드 class에 엔진 생성 namespace인 `c`+숫자 token이 있으면 CSS 소유권 충돌을 피하기 위해 `UNSUPPORTED_CONTENT/prepare`로 거부합니다. 생략·빈 목록·미일치 경로에는 이 추가 제한을 적용하지 않습니다.
+- 교체 박스에는 원본 id/class/title/alt·텍스트·이미지·자식·pseudo를 복사하지 않습니다. 비제외 노드와 공유하는 텍스트·이미지·스타일은 유지됩니다. 이 기능은 출력 생략이며 원본 페이지·검증 중간 자원·폰트·접근 가능한 DOM의 보안 삭제나 개인정보 익명화를 보증하지 않습니다.
 
 ## 네트워크 정책
 

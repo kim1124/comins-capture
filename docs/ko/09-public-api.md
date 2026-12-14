@@ -4,7 +4,7 @@
 
 # API
 
-0.0.1 공개 API 계약입니다. 패키지 루트 `comins-capture`만 공개하며 deep import는 지원하지 않습니다.
+0.0.3 로컬 미게시 후보 API 계약입니다. 이전 공개 버전 0.0.2의 설치본과 구분합니다. 패키지 루트 `comins-capture`만 공개하며 deep import는 지원하지 않습니다.
 
 ## capture(target, options?)
 
@@ -18,6 +18,7 @@ capture(target: HTMLElement, options?: CaptureOptions): Promise<CaptureSnapshot>
 |---|---|---|
 | signal | 없음 | AbortSignal, 취소 시 ABORTED |
 | timeoutMs | 30000 | 양수, 최대 2147483647 ms |
+| exclude | 생략 | `readonly string[]`; 최대 32개·각 512자 이하. 제한된 독립 block만 제외. [입력 계약](05-resources.md) |
 | ready | 없음 | `async ({signal}) => {}`로 앱 렌더·자원 준비 대기 |
 | resources.network | deny | deny, same-origin 또는 `{origins: ['https://example.com']}` |
 | resources.credentials | omit | omit 또는 same-origin |
@@ -37,7 +38,7 @@ capture(target: HTMLElement, options?: CaptureOptions): Promise<CaptureSnapshot>
 | toBlob(options?) | `Promise<CaptureOutput<Blob>>`. 기본 PNG, JPEG/WebP/SVG 선택 |
 | dispose() | 내부 자원 해제·출력 취소. 반복 호출 가능 |
 
-결과는 `{value, meta}`이며 출력 meta에는 width/height/unit, mime, contentRect가 추가됩니다. 캡처 당시 검증 SVG를 재사용합니다. crop·타일 및 전용 메타데이터는 없습니다.
+결과는 `{value, meta}`이며 출력 meta에는 width/height/unit, mime, contentRect가 추가됩니다. 캡처 당시 검증 SVG를 재사용합니다. 명시적 crop의 cropRect(원본 CSS px)와 실제 합성된 watermarkRect(출력 unit)가 선택적으로 추가됩니다. 타일 메타데이터는 없습니다.
 
 출력은 snapshot마다 순차 실행합니다. 중첩 호출은 BUSY, dispose 이후에는 DISPOSED입니다. 출력별 signal/timeoutMs를 받습니다. 반환 Canvas와 생성한 Blob URL은 소비자가 해제합니다.
 
@@ -57,7 +58,7 @@ try {
 }
 ```
 
-옵션은 [출력 계약](04-output-options.md)을 따릅니다. 루트에서 CaptureTarget, CaptureOptions, CaptureSnapshot, SnapshotMeta, OutputMeta, CaptureOutput, RasterOptions, SvgOptions, BlobOptions, RasterSize, SvgSize, Margins, ResourceOptions, ResourceKind, Size, Rect, PaperName, PaperOptions, NetworkPolicy, Diagnostic, CaptureErrorCode, CaptureStage 타입을 가져올 수 있습니다. 엔진 타입·캐시·플러그인은 노출하지 않습니다.
+출력별 crop과 text/image 워터마크, 기본값·한도·수명주기는 [출력 계약](04-output-options.md)을 따릅니다. 루트에서 CaptureTarget, CaptureOptions, CaptureSnapshot, SnapshotMeta, OutputMeta, CaptureOutput, RasterOptions, SvgOptions, BlobOptions, RasterSize, SvgSize, Margins, ResourceOptions, ResourceKind, Size, Rect, CropOptions, WatermarkPosition, WatermarkOptions, PaperName, PaperOptions, NetworkPolicy, Diagnostic, CaptureErrorCode, CaptureStage 타입을 가져올 수 있습니다. 엔진 타입·캐시·플러그인은 노출하지 않습니다.
 
 ## paperSize(name, options?)
 

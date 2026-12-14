@@ -6,6 +6,7 @@ import {createSvgRenderer} from '../output/svg-renderer.js';
 import {verifySvg} from '../output/verify-svg.js';
 import {CaptureError} from '../errors.js';
 import type {PlainTextRun} from '../engine/contract.js';
+import {redactExcludedSvg} from '../dom/exclude.js';
 /** Verify source identity before primitive text geometry can reach output. */
 export function verifiedDomText(inspection:DomInspection,parsed:Document,urls:ReadonlyMap<string,string>):readonly PlainTextRun[] {
   const textRuns:PlainTextRun[]=[];
@@ -34,6 +35,11 @@ export async function captureDom(source:HTMLElement,options:CaptureOptions={}) {
       const svg=verifySvg(artifact.svg,source.ownerDocument,prepared.urls,prepared.allowed,prepared.fonts,inspection.sourceSize);
       const parsed=new source.ownerDocument.defaultView!.DOMParser().parseFromString(svg,'image/svg+xml');
       const textRuns=verifiedDomText(inspection as DomInspection,parsed,prepared.urls);
+      const excluded=(inspection as DomInspection).excluded;
+      if(excluded?.length){
+        const visibleText=textRuns.filter(run=>!excluded.some(box=>box.refs.has(run.ref)));
+        return {svg:redactExcludedSvg(parsed,excluded,source.ownerDocument),textRuns:visibleText,status:'complete',diagnostics:[{code:'SYSTEM_FONT',stage:'capture',message:'SYSTEM_FONT'}]};
+      }
       return {svg,textRuns,status:'complete',diagnostics:[{code:'SYSTEM_FONT',stage:'capture',message:'SYSTEM_FONT'}]};
     },
   });

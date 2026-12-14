@@ -2,9 +2,19 @@
 
 [한국어](../ko/08-browser-support.md) · [Documentation index](../README.md)
 
-This document distinguishes the unpublished local 0.0.2 candidate from historical
-0.0.1 evidence. Implementation, bounded browser evidence and public release
-closure are separate states.
+## Current unpublished local 0.0.3 candidate — 2026-11-05
+
+The previous published 0.0.2 has a recorded 2026-10-24 release closure. This checkout is a later local 0.0.3 candidate and has not been published or deployed. Statements below dated October 23 or earlier describing the “latest”, “unpublished”, pending Safari or releaseReady state are **historical states of their own revisions**.
+
+Current additions are per-output source-CSS-pixel crop, one text or PNG/JPEG/WebP Blob watermark, and selector exclusion limited to independent block layout. See [output options](04-output-options.md) and [input policy](05-resources.md). Omission/null can remove a module-added watermark on the next output; source-mark removal, security anonymization and arbitrary HTML support are not provided.
+
+Installed Chrome 156 regressions and final integration gates are recorded separately; this guide does not predeclare them passing. The authored crop/watermark and exclusion fixtures do not establish support for arbitrary sites. Native Safari acceptance of 0.0.3 is unverified because the Mac is locked and the user cannot unlock it now. WebKit is not substitute evidence. Recorded native Safari 27.0.1/DPR2 results for 0.0.2 (11 suites/175 checks) belong to that revision and do not accept 0.0.3.
+
+G1/G2/G3/G4, current browser acceptance, final artifact/provenance, remote CI and explicit publication approval remain separate. General Safari/iOS, Edge/Firefox, physical mobile devices, long-running heap/native/GPU leak freedom and full-image pixel equality are not established.
+
+## Historical verification records
+
+The following results belong to their dated source/environment snapshots, not fresh runs of the current candidate.
 
 ## Final CSS-boundary candidate, 2026-10-23 — bounded evidence
 
@@ -248,6 +258,5 @@ have not been verified for this candidate. WebKit or older authored Safari
 fixtures do not establish native Safari support.
 
 Native/GPU and long-duration browser memory behavior were not measured.
-The 30-run check does not prove absence of all leaks. Historical crop/tiles and
-stateful/full-page capture are outside this release. Reuse recorded evidence
+The 30-run check does not prove absence of all leaks. Tiles and stateful/full-page capture remain outside the current scope; source crop is now part of the local 0.0.3 candidate. Reuse recorded evidence
 only while the relevant runtime, configuration and dependencies are identical.

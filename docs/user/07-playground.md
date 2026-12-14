@@ -2,7 +2,7 @@
 
 [한국어](../ko/07-playground.md) · [Documentation index](../README.md)
 
-Run `npm run dev` from the checkout and open <http://127.0.0.1:6004>.
+This is the unpublished local 0.0.3 candidate Playground. Run `npm run dev` from the checkout and open <http://127.0.0.1:6004>.
 The server builds first and has no HMR. Rebuild after source changes.
 Use CAPTURE_PORT for another port. The authored source sample is 640×420 CSS px.
 
@@ -18,6 +18,11 @@ Use CAPTURE_PORT for another port. The authored source sample is 640×420 CSS px
 | Fit | contain | cover, stretch |
 | Background | transparent | White, dark teal; JPEG defaults to white |
 | SVG | CSS dimensions | Paper mm without PPI/DPR |
+| Crop | Off | Source CSS px x/y/width/height; fields start at 40/60/480/300 |
+| Watermark | None | One text or PNG/JPEG/WebP file Blob; opacity starts at 0.25 |
+| Watermark position | Bottom right | Four corners or center, mapped to normalized position |
+| Watermark size | Text 0.04; image 0.20 | fontSizeRatio or widthRatio relative to the final short edge, greater than 0 and at most 1 |
+| Exclude static toolbar | Off | Only the independent flow-root `.capture-omit` area; unsupported controls remain rejected |
 
 Controls use the public capture → validated SVG → output path. The displayed
 API/code area reflects current options. Run/reset are disabled during work;
@@ -26,9 +31,10 @@ failure, reset or page teardown releases the previous URL, and failure clears
 the previous success image.
 
 The demo accepts its fixed sample, not arbitrary site URLs or user HTML.
-Source is in playground/index.html, app.mjs and style.css. It does not
-demonstrate crop, tiles or partial output. See [output options](04-output-options.md).
+Source is in playground/index.html, app.mjs and style.css. It demonstrates source crop, per-output text/image watermark and restricted element exclusion. Tiles and partial output remain unavailable. See [output options](04-output-options.md).
 
-The cleaned Playground was checked in actual Chrome UA 154 on 2026-10-15 for
+Current native Safari acceptance is unverified because the Mac is locked; WebKit is not a substitute.
+
+The following is historical UI evidence, not acceptance of the 0.0.3 candidate. The cleaned Playground was checked in actual Chrome UA 154 on 2026-10-15 for
 default/2×/custom PNG, A4 JPEG, JIS B4 landscape JPEG and mm SVG. Native Safari
 was not rerun for this candidate. See [verification limits](08-browser-support.md).

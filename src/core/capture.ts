@@ -3,6 +3,7 @@ import { CaptureError, type CaptureErrorCode } from '../errors.js';
 import { createOperation, type ManagedOperation, type OperationOptions } from '../lifecycle/operation.js';
 import { resolveResources, resourceOptions, type ResourceEntry, type ResourceOptions, type ResolvedResources } from '../resources/resolve.js';
 import type { Size } from '../types.js';
+import {exclusionOptions} from '../dom/exclude.js';
 import { createSnapshot, sanitizedDiagnostics, safelyDispose, type Verification, type InternalSnapshot } from './snapshot.js';
 export interface SourceInspection {
   readonly documentUrl: string;
@@ -13,7 +14,7 @@ export interface SourceInspection {
 }
 export interface PreparedSource { readonly root: HTMLElement; dispose(): void }
 export interface CaptureStages {
-  inspect(source: HTMLElement, context: ManagedOperation): Promise<SourceInspection>;
+  inspect(source: HTMLElement, context: ManagedOperation, exclude?:readonly string[]): Promise<SourceInspection>;
   prepare(inspection: SourceInspection, resources: ResolvedResources, context: ManagedOperation): Promise<PreparedSource>;
   engine: EngineAdapter;
   renderer: SvgRenderer;
@@ -21,6 +22,7 @@ export interface CaptureStages {
   verify(artifact: EngineArtifact, inspection: SourceInspection, resources: ResolvedResources, context: ManagedOperation): Promise<Verification & {readonly svg: string;readonly textRuns?:readonly PlainTextRun[]}>;
 }
 export interface CaptureOptions extends OperationOptions {
+  exclude?:readonly string[];
   ready?: (context: {signal: AbortSignal})=>Promise<void>;
   resources?: ResourceOptions;
 }
@@ -44,8 +46,8 @@ export function createCapturePipeline(stages: CaptureStages) {
   return async function capture(source:HTMLElement,options:CaptureOptions={}):Promise<InternalSnapshot> {
     if(typeof stages.renderer?.render!=='function')throw new CaptureError('UNSUPPORTED_ENVIRONMENT','prepare');
     try {
-      if(!options||typeof options!=='object'||Array.isArray(options)||Object.keys(options).some(key=>!['signal','timeoutMs','ready','resources'].includes(key)))throw new Error();
-      options={...options,resources:resourceOptions(options.resources??{})};
+      if(!options||typeof options!=='object'||Array.isArray(options)||Object.keys(options).some(key=>!['signal','timeoutMs','ready','resources','exclude'].includes(key)))throw new Error();
+      options={...options,resources:resourceOptions(options.resources??{}),exclude:exclusionOptions(options.exclude)};
       if(options.ready!==undefined&&typeof options.ready!=='function')throw new Error();
     } catch {throw new CaptureError('INVALID_OPTIONS','prepare');}
     const document=source?.ownerDocument;
@@ -60,7 +62,7 @@ export function createCapturePipeline(stages: CaptureStages) {
     try {
       op.checkpoint();
       if(options.ready)await run('RESOURCE_FAILED',()=>options.ready!({signal:op.signal}));
-      inspection=await run('RESOURCE_UNVERIFIABLE',()=>stages.inspect(source,op),safelyDispose);
+      inspection=await run('RESOURCE_UNVERIFIABLE',()=>stages.inspect(source,op,options.exclude),safelyDispose);
       const size={...inspection.sourceSize};
       const capturedDpr=document.defaultView?.devicePixelRatio??1;
       if(![size.width,size.height].every(n=>Number.isFinite(n)&&n>0))throw new CaptureError('INVALID_TARGET','prepare');

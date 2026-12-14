@@ -4,11 +4,12 @@ import type {ResourceEntry} from '../resources/resolve.js';
 import {mapCssUrls} from '../resources/css.js';
 import {CaptureError} from '../errors.js';
 import type {PlainTextRun} from '../engine/contract.js';
+import {excludedBoxes,type ExcludedBox} from './exclude.js';
 export const htmlTags=new Set('div span p a b strong i em u s small sub sup br hr h1 h2 h3 h4 h5 h6 header footer main section article aside nav address blockquote pre code ul ol li dl dt dd table caption colgroup col thead tbody tfoot tr td th img figure figcaption time mark abbr cite q del ins label'.split(' '));
 export const ignoredTags=new Set(['style','script','link','meta','template','noscript']);
 export interface DomNode {element:HTMLElement;ref:string;image?:string;styles:readonly string[];rect:readonly number[];textRun?:PlainTextRun;textRects?:readonly (readonly number[])[]}
 export interface DomFont {family:string;style:string;weight:string;stretch:string;range:string;src:string;urls:readonly string[]}
-export interface DomInspection extends SourceInspection {root:HTMLElement;nodes:readonly DomNode[];fonts:readonly DomFont[]}
+export interface DomInspection extends SourceInspection {root:HTMLElement;nodes:readonly DomNode[];fonts:readonly DomFont[];excluded?:readonly ExcludedBox[]}
 const fail=():never=>{throw new CaptureError('UNSUPPORTED_CONTENT','prepare');};
 const family=(s:string)=>s.trim().replace(/^['"]|['"]$/g,'').toLowerCase();
 function styles(el:HTMLElement):string[] {
@@ -62,7 +63,7 @@ function inspectText(el:HTMLElement,s:CSSStyleDeclaration,node:DomNode,flowPlain
   node.textRun={ref:node.ref,text:text.textContent,width:node.rect[2]!,height:node.rect[3]!,position:s.position as PlainTextRun['position'],styles:textProperties.map(key=>[key,value(s,key)] as [string,string]).filter(([,v])=>v!=='')};
   node.textRects=measured;
 }
-export async function inspectDom(root:HTMLElement,op:ManagedOperation):Promise<DomInspection> {
+export async function inspectDom(root:HTMLElement,op:ManagedOperation,exclude?:readonly string[]):Promise<DomInspection> {
   const doc=root.ownerDocument,view=doc.defaultView;
   if(!view||doc!==globalThis.document||!root.isConnected||root===doc.body||root===doc.documentElement)throw new CaptureError('INVALID_TARGET','prepare');
   const box=root.getBoundingClientRect();if(box.width<=0||box.height<=0)throw new CaptureError('INVALID_TARGET','prepare');
@@ -150,8 +151,9 @@ export async function inspectDom(root:HTMLElement,op:ManagedOperation):Promise<D
     for(const sheet of [...Array.from(doc.styleSheets),...Array.from(doc.adoptedStyleSheets)])rules(sheet,sheet.href||doc.baseURI);
     for(const face of Array.from(doc.fonts))if(families.has(family(face.family))&&!declared.has(family(face.family)))throw new CaptureError('RESOURCE_UNVERIFIABLE','prepare');
   }
+  const excluded=exclude?.length?excludedBoxes(root,nodes,exclude):undefined;
   const html=root.outerHTML;
-  return {root,nodes,fonts,documentUrl:doc.URL,resources,sourceSize:{width:box.width,height:box.height},
+  return {root,nodes,fonts,excluded,documentUrl:doc.URL,resources,sourceSize:{width:box.width,height:box.height},
     assertUnchanged(){
       if(root.outerHTML!==html||!root.isConnected)throw new CaptureError('SOURCE_CHANGED','capture');
       for(const n of nodes)if(JSON.stringify(styles(n.element))!==JSON.stringify(n.styles)||JSON.stringify(rect(n.element))!==JSON.stringify(n.rect))throw new CaptureError('SOURCE_CHANGED','capture');
