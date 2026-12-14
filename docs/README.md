@@ -91,22 +91,22 @@ English reference changes must be reviewed against the same Korean contract.
 These are checkout-only documents. Repository links become current when the
 reviewed source revision is pushed; local preparation is not remote publication.
 
-- [Contribution guide](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/CONTRIBUTING.md).
-- [Repository guide](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/development/repository-guide.md).
-- [Release preparation](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/development/releasing.md).
-- [Release conditions](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/release-readiness.md).
-- [Handoff](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/HANDOFF.md).
-- [Next-version memory](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/development/next-version-memory.md).
+- [Contribution guide](https://github.com/kim1124/comins-capture/blob/main/CONTRIBUTING.md).
+- [Repository guide](https://github.com/kim1124/comins-capture/blob/main/docs/development/repository-guide.md).
+- [Release preparation](https://github.com/kim1124/comins-capture/blob/main/docs/development/releasing.md).
+- [Release conditions](https://github.com/kim1124/comins-capture/blob/main/docs/release-readiness.md).
+- [Handoff](https://github.com/kim1124/comins-capture/blob/main/docs/HANDOFF.md).
+- [Next-version memory](https://github.com/kim1124/comins-capture/blob/main/docs/development/next-version-memory.md).
 
 ## Verification records
 
-- [Scope cleanup](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/worklogs/2026-10-15-initial-scope-cleanup.md).
-- [Chrome benchmark](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/worklogs/2026-10-15-0.0.1-benchmark.md).
-- [Runtime dependency follow-up](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/worklogs/2026-10-15-release-followup.md).
-- [Earlier local candidate](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/worklogs/2026-10-15-0.0.1-candidate-preparation.md).
-- [Git and CI preparation](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/worklogs/2026-10-15-sequential-preparation.md).
-- [Paper-dimension corroboration](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/worklogs/2026-10-16-paper-dimension-corroboration.md).
-- [Reference docs and next candidate](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/worklogs/2026-10-16-reference-docs-candidate.md).
+- [Scope cleanup](https://github.com/kim1124/comins-capture/blob/main/docs/worklogs/2026-10-15-initial-scope-cleanup.md).
+- [Chrome benchmark](https://github.com/kim1124/comins-capture/blob/main/docs/worklogs/2026-10-15-0.0.1-benchmark.md).
+- [Runtime dependency follow-up](https://github.com/kim1124/comins-capture/blob/main/docs/worklogs/2026-10-15-release-followup.md).
+- [Earlier local candidate](https://github.com/kim1124/comins-capture/blob/main/docs/worklogs/2026-10-15-0.0.1-candidate-preparation.md).
+- [Git and CI preparation](https://github.com/kim1124/comins-capture/blob/main/docs/worklogs/2026-10-15-sequential-preparation.md).
+- [Paper-dimension corroboration](https://github.com/kim1124/comins-capture/blob/main/docs/worklogs/2026-10-16-paper-dimension-corroboration.md).
+- [Reference docs and next candidate](https://github.com/kim1124/comins-capture/blob/main/docs/worklogs/2026-10-16-reference-docs-candidate.md).
 - [Preview provenance](assets/README.md).
 
 Worklogs describe their recorded time and artifact. Older tarballs do not

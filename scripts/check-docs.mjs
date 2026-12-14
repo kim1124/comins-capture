@@ -31,7 +31,7 @@ for (const path of paths) {
     const target = match[1];
     if (/^(?:https?:|mailto:)/.test(target)) {
       // 저장소 내 원격 링크도 로컬 대상 존재 여부를 검사한다. 원격 반영 성공은 주장하지 않는다.
-      const prefix = 'https://github.com/kim1124/comins-capture/blob/codex-governance-v111/';
+      const prefix = 'https://github.com/kim1124/comins-capture/blob/main/';
       if (target.startsWith(prefix)) await read(target.slice(prefix.length).split('#')[0]);
       continue;
     }

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {run} from '../../scripts/stage-npm-package.mjs';
 
-const ref='refs/heads/codex-governance-v111';
+const ref='refs/heads/main';
 const env={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'kim1124/comins-capture',GITHUB_WORKFLOW_REF:`kim1124/comins-capture/.github/workflows/publish.yml@${ref}`,GITHUB_REF:ref,RUNNER_TEMP:'/owned-runner-temp',GITHUB_SHA:'synthetic-sha',ACTIONS_ID_TOKEN_REQUEST_URL:'synthetic-request',ACTIONS_ID_TOKEN_REQUEST_TOKEN:'synthetic-placeholder',GITHUB_TOKEN:'synthetic-gh-placeholder',NPM_ID_TOKEN:'synthetic-override',NPM_CONFIG_PROVENANCE:'false',NPM_TOKEN:'synthetic-fallback',NODE_AUTH_TOKEN:'synthetic-fallback',npm_config_userconfig:'/private-config',NPM_CONFIG_TOKEN:'synthetic-fallback'};
 const pkg={name:'comins-capture',version:'0.0.2'};
 const stageId='00000000-0000-4000-8000-000000000001';

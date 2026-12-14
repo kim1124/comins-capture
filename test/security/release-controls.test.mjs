@@ -104,9 +104,9 @@ test('publish workflow isolates diagnostic OIDC from stage, preserves immutable 
 test('diagnostic mode skips pack and stage while default stage retains the protected dependency route',()=>{
  const workflow=readFileSync(new URL('../../.github/workflows/publish.yml',import.meta.url),'utf8');
  assert.match(workflow,/mode:\n\s+description:[^\n]+\n\s+required: true\n\s+type: choice\n\s+default: stage\n\s+options:\n\s+- stage\n\s+- diagnose-oidc/);
- for(const name of ['verify-and-pack','stage']){const job=workflow.slice(workflow.indexOf('  '+name+':')).split(/\n  [a-z][a-z-]+:/)[0];assert.match(job,/if:.*inputs.mode == 'stage'.*github.ref == 'refs\/heads\/codex-governance-v111'/);}
+ for(const name of ['verify-and-pack','stage']){const job=workflow.slice(workflow.indexOf('  '+name+':')).split(/\n  [a-z][a-z-]+:/)[0];assert.match(job,/if:.*inputs.mode == 'stage'.*github.ref == 'refs\/heads\/main'/);}
  const stage=workflow.slice(workflow.indexOf('  stage:'));assert.match(stage,/needs: verify-and-pack/);
- const diagnostic=workflow.slice(workflow.indexOf('  diagnose-oidc:')).split('\n  # Claims verification')[0];assert.match(diagnostic,/if:.*inputs.mode == 'diagnose-oidc'.*github.ref == 'refs\/heads\/codex-governance-v111'/);
+ const diagnostic=workflow.slice(workflow.indexOf('  diagnose-oidc:')).split('\n  # Claims verification')[0];assert.match(diagnostic,/if:.*inputs.mode == 'diagnose-oidc'.*github.ref == 'refs\/heads\/main'/);
  assert.match(diagnostic,/environment: npm/);assert.match(diagnostic,/id-token: write/);assert.match(diagnostic,/REQUESTED_VERSION: \$\{\{ inputs.version \}\}/);
  assert.match(diagnostic,/run: node scripts\/diagnose-npm-oidc\.mjs/);assert.equal((diagnostic.match(/\brun:/g)||[]).length,1);assert.doesNotMatch(diagnostic,/npm (?:ci|install|stage|publish|pack)|verify-and-pack|needs:|upload-artifact|download-artifact/);
 });
@@ -123,7 +123,7 @@ test('manual publisher exception is explicit and limited to comins-capture0.0.2 
 test('session preparation is a separate0.0.2 canonical one-pack proof job and default stage guards are unchanged',()=>{
  const w=readFileSync(new URL('../../.github/workflows/publish.yml',import.meta.url),'utf8');
  const job=w.slice(w.indexOf('  prepare-session-stage:')).split('\n  # This mutually exclusive')[0];
- assert.match(job,/inputs.mode == 'prepare-session-stage'.*inputs.version == '0.0.2'.*github.ref == 'refs\/heads\/codex-governance-v111'/);
+ assert.match(job,/inputs.mode == 'prepare-session-stage'.*inputs.version == '0.0.2'.*github.ref == 'refs\/heads\/main'/);
  assert.match(job,/environment: npm/);assert.match(job,/id-token: write/);assert.match(job,/npm run verify/);assert.match(job,/node --test test\/security\/\*\.test\.mjs/);
  assert.equal((job.match(/node scripts\/verify-release-artifact\.mjs\)/g)||[]).length,1);
  assert.match(job,/node scripts\/session-stage-provenance\.mjs generate/);assert.match(job,/comins-capture-0\.0\.2\.sigstore\.json/);assert.match(job,/session-stage\.json/);assert.match(job,/npm-session-stage-/);

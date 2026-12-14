@@ -2,7 +2,7 @@ import {lstat, readFile} from 'node:fs/promises';
 import {isAbsolute, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
-const REPO='kim1124/comins-capture',REF='refs/heads/codex-governance-v111';
+const REPO='kim1124/comins-capture',REF='refs/heads/main';
 const ISSUER='https://token.actions.githubusercontent.com',JWKS=ISSUER+'/.well-known/jwks';
 const AUDIENCE='npm:registry.npmjs.org',LIMIT=65_536;
 const fields={repository:REPO,workflow_ref:`${REPO}/.github/workflows/publish.yml@${REF}`,ref:REF,environment:'npm',subExpectedDefault:`repo:${REPO}:environment:npm`};

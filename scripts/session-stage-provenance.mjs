@@ -8,7 +8,7 @@ import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const NAME='comins-capture',VERSION='0.0.2',REPO='kim1124/comins-capture';
-const REF='refs/heads/codex-governance-v111',WORKFLOW='.github/workflows/publish.yml';
+const REF='refs/heads/main',WORKFLOW='.github/workflows/publish.yml';
 const ISSUER='https://token.actions.githubusercontent.com',IDENTITY=`https://github.com/${REPO}/${WORKFLOW}@${REF}`;
 const TGZ=`${NAME}-${VERSION}.tgz`,BUNDLE=`${NAME}-${VERSION}.sigstore.json`;
 const KEYS=['name','version','sourceSHA','runId','runAttempt','tgzSHA256','bundleSHA256'];

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {run} from '../../scripts/verify-github-oidc.mjs';
-const ref='refs/heads/codex-governance-v111',repo='kim1124/comins-capture';
+const ref='refs/heads/main',repo='kim1124/comins-capture';
 const env={REQUESTED_VERSION:'0.0.2',GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:repo,GITHUB_REF:ref,GITHUB_WORKFLOW_REF:`${repo}/.github/workflows/publish.yml@${ref}`,ACTIONS_ID_TOKEN_REQUEST_URL:'https://broker.actions.githubusercontent.com/synthetic',ACTIONS_ID_TOKEN_REQUEST_TOKEN:'synthetic-request-placeholder'};
 const payload={repository:repo,workflow_ref:env.GITHUB_WORKFLOW_REF,ref,environment:'npm',sub:`repo:${repo}:environment:npm`};
 const issuer='https://token.actions.githubusercontent.com',jwks=issuer+'/.well-known/jwks';

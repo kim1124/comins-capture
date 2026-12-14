@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 
 const AUDIENCE='npm:registry.npmjs.org';
 const EXCHANGE='https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/comins-capture';
-const REF='refs/heads/codex-governance-v111';
+const REF='refs/heads/main';
 const REPOSITORY='kim1124/comins-capture';
 const WORKFLOW=`${REPOSITORY}/.github/workflows/publish.yml@${REF}`;
 const LIMIT=65_536;

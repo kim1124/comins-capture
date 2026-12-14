@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 const runtime=await import('../../scripts/diagnose-npm-oidc.mjs').catch(error=>{if(error.code==='ERR_MODULE_NOT_FOUND')return {};throw error;});
 const secret=['opaque','secret','never-log'].join('-');
-const environment=()=>({GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'kim1124/comins-capture',GITHUB_REF:'refs/heads/codex-governance-v111',GITHUB_WORKFLOW_REF:'kim1124/comins-capture/.github/workflows/publish.yml@refs/heads/codex-governance-v111',REQUESTED_VERSION:'0.0.2',ACTIONS_ID_TOKEN_REQUEST_URL:'https://vstoken.actions.githubusercontent.com/path/idtoken?api-version=2.0',ACTIONS_ID_TOKEN_REQUEST_TOKEN:secret});
+const environment=()=>({GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'kim1124/comins-capture',GITHUB_REF:'refs/heads/main',GITHUB_WORKFLOW_REF:'kim1124/comins-capture/.github/workflows/publish.yml@refs/heads/main',REQUESTED_VERSION:'0.0.2',ACTIONS_ID_TOKEN_REQUEST_URL:'https://vstoken.actions.githubusercontent.com/path/idtoken?api-version=2.0',ACTIONS_ID_TOKEN_REQUEST_TOKEN:secret});
 const pkg={name:'comins-capture',version:'0.0.2'};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status});
 async function execute({env=environment(),packageJson=pkg,responses=[json({value:secret}),json({token:secret})],fetch:injected,timeoutMs=50}={}){

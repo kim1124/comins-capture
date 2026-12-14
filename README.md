@@ -191,13 +191,13 @@ exceeds either limit. This is not a global capture-input limit.
 
 ## Repository guidance
 
-The [contribution guide](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/CONTRIBUTING.md), [repository guide](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/development/repository-guide.md)
-and [release preparation](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/docs/development/releasing.md) are checkout-only
+The [contribution guide](https://github.com/kim1124/comins-capture/blob/main/CONTRIBUTING.md), [repository guide](https://github.com/kim1124/comins-capture/blob/main/docs/development/repository-guide.md)
+and [release preparation](https://github.com/kim1124/comins-capture/blob/main/docs/development/releasing.md) are checkout-only
 maintainer documents. User references are distributed with the package.
 
 ## License and support
 
-[MIT](LICENSE) · [Changelog](https://github.com/kim1124/comins-capture/blob/codex-governance-v111/CHANGELOG.md) ·
+[MIT](LICENSE) · [Changelog](https://github.com/kim1124/comins-capture/blob/main/CHANGELOG.md) ·
 [Issues](https://github.com/kim1124/comins-capture/issues) ·
 [Comins Brand](https://comins-website.vercel.app/ko/)
 
