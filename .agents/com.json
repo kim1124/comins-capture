@@ -1,0 +1,5 @@
+{
+  "check": "npm run typecheck && npm run test:unit",
+  "e2e": null,
+  "spec_dir": "docs/specs"
+}

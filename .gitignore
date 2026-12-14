@@ -6,3 +6,5 @@ dist/
 *.tgz
 .DS_Store
 __pycache__/
+.claude/state/
+.claude/settings.local.json
