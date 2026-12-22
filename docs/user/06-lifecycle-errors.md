@@ -35,10 +35,10 @@ and cancels output; it does not revoke application-created Blob URLs.
 | --- | --- |
 | INVALID_TARGET | Connected positive-size HTMLElement in the current document |
 | INVALID_OPTIONS | Supported keys, units, sizes and format-specific options; SVG rejects crop |
-| UNSUPPORTED_ENVIRONMENT | Run capture in a browser after rendering; the target document has no window during SVG output, or a browser feature needed for a watermark is missing. Raster rendering reports a missing window or 2D canvas as ENGINE_FAILED, and calls without a target element report INVALID_TARGET |
+| UNSUPPORTED_ENVIRONMENT | Run capture in a browser after rendering; the target document has no window when the output rebuilds the SVG, or a browser feature needed for a watermark is missing. Raster rendering reports a missing window or 2D canvas as ENGINE_FAILED, and calls without a target element report INVALID_TARGET |
 | UNSUPPORTED_CONTENT | Use the supported static input subset |
 | NETWORK_DISABLED | Resolve trusted bytes or explicitly allow their origin |
-| RESOURCE_FAILED | Check source image loading, requests, CORS/CSP, resolver, ready and signal handling, and watermark image decoding |
+| RESOURCE_FAILED | Check source image loading, requests, redirects (rejected in requests made by the library), CORS/CSP, resolver, ready and signal handling, and watermark image decoding |
 | RESOURCE_UNVERIFIABLE | Make declarations and resource bytes verifiable; includes a type that does not match the bytes, and image decode or font load failures during preparation |
 | SOURCE_CHANGED | Stabilize the target's DOM, computed styles and geometry |
 | OUTPUT_LIMIT | Reduce requested dimensions or input size |
@@ -50,8 +50,9 @@ and cancels output; it does not revoke application-created Blob URLs.
 | DISPOSED | Create a new snapshot |
 | ENGINE_FAILED | Reproduce with a minimal static fixture |
 
-CaptureError exposes code and prepare/capture/output stage without retaining
-source DOM, full resource URLs, or an internal cause. When reporting a problem,
+CaptureError exposes code, prepare/capture/output stage, and a read-only
+diagnostics array with the same information. It does not retain source DOM, full
+resource URLs, or an internal cause. When reporting a problem,
 include package version/artifact hash, actual browser version, OS, DPR, sanitized
 fixture/options, expected result, and code/stage. Keep credentials and user data
 out of reports. See [browser support](08-browser-support.md).

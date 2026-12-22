@@ -12,13 +12,17 @@ stylesheet.
 | Environment | Result |
 | --- | --- |
 | Native Safari 27.3 (macOS 27.3, DPR 2) | 11 regression suites, 15 resource checks and 7 automatic visual checks passed |
+| Installed Chrome 159.0.8154.113 (headless, DPR 1 and 2) | 11 regression suites passed |
 | Playwright WebKit 27.2 (DPR 1 and 2) | 11 regression suites passed; not a substitute for native Safari |
 | Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 11 suites passed |
 
+- The Safari checks ran while the screen was locked, on a test copy that replaced
+  `requestAnimationFrame` with a timer.
 - The same integer-crop comparison also failed in Chromium 160 on 2026-12-20,
   differing in 9 channels by at most 4. The cause is unknown.
-- Human comparison of source and output, and installed Chrome checks, were not
-  performed on the final source.
+- Human comparison of source and output was not performed on the final source.
+  Installed Chrome ran only the 11 regression suites, not the resource or
+  automatic visual checks.
 - General SVG shrinking fidelity and WebKit shadow/clip defects when externally
   enlarging a whole SVG remain unresolved.
 - Edge, Firefox, physical mobile devices, low-end systems and long-duration

@@ -1,6 +1,7 @@
 import type {EngineAdapter} from './contract.js';
 import type {PreparedDom} from '../dom/prepare.js';
 import {ignoredTags} from '../dom/inspect.js';
+import {correctClonedStyle} from './style-corrections.js';
 import {mapCssUrls} from '../resources/css.js';
 import {CaptureError} from '../errors.js';
 /** Some engines repeat a shared CSS image in every element style before deduplicating. */
@@ -28,6 +29,7 @@ export function createDomAdapter(prepared:PreparedDom):EngineAdapter {
               // Drop them; a remaining var() still fails the strict CSS walk below.
               const inline=(el as HTMLElement).style;
               for(const name of Array.from(inline))if(name.startsWith('--'))inline.removeProperty(name);
+              const origin=prepared.sources.get(el.getAttribute('data-comins-node')??'');if(origin)correctClonedStyle(origin,el as HTMLElement);
               // The engine forces nowrap on short generated text, which would also join
               // explicit line breaks. The generated class keeps the source value.
               if(el.hasAttribute('data-snapdom-pseudo')&&el.textContent?.includes('\n'))inline.removeProperty('white-space');

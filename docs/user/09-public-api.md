@@ -42,7 +42,7 @@ snapshot drops its SVG, renderer and cleanup references even if the consumer
 retains the disposed snapshot. Previously returned outputs and metadata remain valid.
 
 CaptureOutput is `{value, meta}`. Output meta adds width/height/unit, MIME and
-contentRect, plus cropRect only for explicit crop (source CSS px) and watermarkRect only for a composed mark (output units). Methods accept signal/timeoutMs and execute sequentially per
+contentRect, plus cropRect only for explicit crop (source CSS px) and watermarkRect only for a composed mark (output units). MIME is the output type for toBlob and toSvg, and null for toCanvas. Methods accept signal/timeoutMs and execute sequentially per
 snapshot. BUSY rejects overlap; DISPOSED rejects use after release. The caller
 owns returned Canvases and application-created Blob URLs.
 

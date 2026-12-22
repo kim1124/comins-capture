@@ -9,7 +9,7 @@
 | INVALID_TARGET | null·분리된 노드·0크기·다른 document·body 전체 | 렌더 완료 후 현재 document의 정적 HTMLElement를 전달 |
 | INVALID_OPTIONS | 잘못된 크기·출력 단위·quality·unknown key·SVG crop | [출력 옵션](output-options.md)과 [API](api.md) 대조. SVG에 PPI, PNG에 quality 지정 금지 |
 | UNSUPPORTED_CONTENT | 폼·canvas·iframe·SVG·Shadow DOM·sticky/fixed·animation | [지원 입력](dom-integration.md) 범위의 정적 대상을 구성 |
-| UNSUPPORTED_ENVIRONMENT | SVG 출력 시 대상 document의 window 부재, 워터마크 준비에 필요한 브라우저 기능 부재. 래스터 렌더링의 window·2D Canvas 부재는 ENGINE_FAILED, 대상 요소가 없는 호출은 INVALID_TARGET | import는 SSR 가능하지만 capture는 클라이언트 이벤트에서 실행 |
+| UNSUPPORTED_ENVIRONMENT | SVG를 다시 구성하는 출력에서 대상 document의 window 부재, 워터마크 준비에 필요한 브라우저 기능 부재. 래스터 렌더링의 window·2D Canvas 부재는 ENGINE_FAILED, 대상 요소가 없는 호출은 INVALID_TARGET | import는 SSR 가능하지만 capture는 클라이언트 이벤트에서 실행 |
 | NETWORK_DISABLED | 기본 deny 상태의 미해결 이미지·폰트 | 신뢰 자원을 resolver Blob으로 제공하거나 허용 출처 명시 |
 | RESOURCE_FAILED | 원본 이미지 로드·요청 오류·redirect·resolver·ready 실패, 워터마크 이미지 decode 실패 | 자원 준비 완료·유효 바이트·응답·CORS/CSP와 signal 처리 확인 |
 | RESOURCE_UNVERIFIABLE | 읽을 수 없는 stylesheet·local()·불명확한 자원·형식과 바이트 불일치·준비 단계의 이미지 decode·폰트 로드 실패 | 접근 가능한 선언과 검증 가능한 지원 자원 사용 |
@@ -29,7 +29,7 @@
 
 PNG가 예상보다 작으면 scale 기본값이 CSS1배임을 확인합니다. device는 캡처 당시 DPR이며 나중에 브라우저 배율을 바꿔도 기존 snapshot의 capturedDpr은 바뀌지 않습니다. PPI는 용지의 픽셀 계산용으로 파일 DPI 메타데이터를 재작성하지 않습니다.
 
-JPEG는 기본 흰 배경이며 명시적 투명 배경은 거부합니다. WebP가 실패하면 실행 브라우저가 해당 MIME을 생성할 수 있는지 확인합니다. SVG는 foreignObject를 포함하므로 순수 벡터나 디자인 도구 호환을 기대하지 않습니다.
+JPEG는 기본 흰 배경이며 투명하거나 반투명한 배경을 지정하면 거부합니다. WebP가 실패하면 실행 브라우저가 해당 MIME을 생성할 수 있는지 확인합니다. SVG는 foreignObject를 포함하므로 순수 벡터나 디자인 도구 호환을 기대하지 않습니다.
 
 ## 취소와 해제
 
@@ -57,5 +57,7 @@ try {
 ## 로컬 실행과 재현 자료
 
 소스를 수정했는데 데모가 같으면 다시 빌드한 뒤 새로고침합니다. 개발 서버는 HMR을 제공하지 않습니다. 포트 충돌은 `CAPTURE_PORT=6014 npm run dev`처럼 사용하지 않는 포트로 실행합니다.
+
+CaptureError는 code와 stage, 같은 정보를 담은 읽기 전용 diagnostics 배열을 제공합니다. 원본 DOM·전체 URL·내부 cause는 담지 않습니다.
 
 오류를 보고할 때 패키지 버전 또는 tarball 해시, 실제 실행 브라우저 버전·OS·DPR, 개인정보를 제거한 최소 HTML/CSS, API 옵션, 기대 결과와 실제 code/stage를 포함합니다. 로컬·CI·다른 브라우저에서 실행한 결과를 구분하십시오. 현재 확인 범위는 [지원 상태](support.md)입니다.

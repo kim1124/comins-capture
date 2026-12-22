@@ -68,7 +68,7 @@ JIS 치수는 [TAKEO의 JIS P0138 치수표](https://takeopaper.com/knowledge/sp
 
 원본 crop → 출력 크기·용지 여백 → fit·align → 워터마크 순서로 계산합니다. fit 기본 contain, align 기본 `{x:0.5,y:0.5}`입니다. cover는 넘친 부분을 출력 영역에서 자르고 stretch는 축별 배율을 적용합니다. align 값은 0~1입니다.
 
-background 기본 투명, JPEG만 기본 흰색입니다. #RGB/#RGBA/#RRGGBB/#RRGGBBAA, 16개 기본 CSS 색상명(소문자), transparent·null을 받습니다. JPEG의 명시적 투명 배경과 임의 CSS 함수·URL은 거부합니다.
+background 기본 투명, JPEG만 기본 흰색입니다. #RGB/#RGBA/#RRGGBB/#RRGGBBAA, 16개 기본 CSS 색상명(소문자), transparent·null을 받습니다. JPEG에서는 투명·null과 불투명하지 않은 #RGBA·#RRGGBBAA 배경을 INVALID_OPTIONS로 거부합니다. 임의 CSS 함수·URL은 모든 형식에서 거부합니다.
 
 JPEG/WebP quality 기본값은 0.92이며 PNG/SVG에는 지정하지 않습니다. 브라우저 네이티브 인코더가 요청 MIME을 생성하지 못하면 FORMAT_UNSUPPORTED입니다. 다른 형식으로 대체하지 않습니다. SVG는 foreignObject를 포함하며 순수 벡터나 디자인 도구 호환을 보증하지 않습니다.
 
@@ -86,7 +86,7 @@ const svg = await snapshot.toSvg({size:{kind:'paper',name:'A4'}});
 
 각 Canvas는 한 변 8192 px·면적 32,000,000 px 이내입니다. 초과 시 OUTPUT_LIMIT이며 자동 축소·분할하지 않습니다. 기존 direct foreignObject/XHTML div·CSS zoom 경로와, 원본보다 작은 영역을 crop하는 모든 래스터 경로에서 두 축 모두 1 이하이며 적어도 한 축이 1 미만인 래스터 출력은 원본을 배율1 Canvas로 확정한 뒤 축소합니다. 이때 원본의 소수 크기를 각각 올림한 중간 Canvas에도 같은 한도를 할당 전에 검사하므로 최종 출력이 작아도 OUTPUT_LIMIT일 수 있습니다. 실제 이 분기에서만 적용하며 capture 입력 전체의 새 제한은 아닙니다. 소수 원본 크기는 최종 source crop에 유지하고 임시 Canvas는 작업별 finally에서 해제합니다. 원본보다 작은 영역으로 crop하지 않는 reciprocal 경로·실효 배율1·확대는 유지합니다. SVG 축소는 아래 제한된 텍스트 보정을 적용하며, 일반 텍스트 전체의 줄 배치 보존을 보증하지 않습니다. 반환 Canvas와 소비자가 생성한 Blob URL은 소비자가 해제합니다.
 
-출력 meta는 캡처 meta에 width/height/unit(px·css-px·mm), mime, contentRect를 추가합니다. sourceRect는 원본 CSS 영역입니다. 명시적 crop의 cropRect와 실제 워터마크의 watermarkRect가 선택적으로 추가됩니다. totalWidth·totalHeight·타일 메타데이터는 없습니다.
+출력 meta는 캡처 meta에 width/height/unit(px·css-px·mm), mime, contentRect를 추가합니다. mime은 toBlob·toSvg에서 출력 형식이고 toCanvas에서는 null입니다. sourceRect는 원본 CSS 영역입니다. 명시적 crop의 cropRect와 실제 워터마크의 watermarkRect가 선택적으로 추가됩니다. totalWidth·totalHeight·타일 메타데이터는 없습니다.
 
 ## SVG 축소의 제한된 텍스트 보존
 

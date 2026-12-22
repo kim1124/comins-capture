@@ -88,7 +88,7 @@ async function captureWithResources(target, cache) {
 
 호출자는 반환 snapshot을 사용한 뒤 dispose해야 합니다. resolver는 `{resourceRef, kind, url, signal}`을 받고 `Blob | undefined`를 반환합니다. kind는 image/font입니다. undefined는 무시나 성공이 아니라 네트워크 정책 적용으로 이어지므로 deny 상태에서 미해결 자원은 실패합니다. 비동기 fetch를 구현한다면 전달받은 signal을 연결하고 바이트의 MIME·유효성을 확인합니다. MIME 매개변수는 무시합니다. 폰트는 `application/octet-stream`과 구형 폰트 MIME도 파일 시그니처가 맞으면 받습니다. 이미지는 PNG/JPEG/WebP MIME과 실제 바이트가 일치해야 합니다.
 
-폰트는 읽을 수 있는 stylesheet의 font-face가 필요하며 local() 선언·출처 불명 FontFace·검증할 수 없는 활성 stylesheet는 거부합니다. 여러 src 파일 중 하나만 정상이라고 나머지 손상을 통과시키지 않습니다. 시스템 폰트 및 fallback은 SYSTEM_FONT 진단으로 환경 의존성을 알리며 브라우저 간 같은 글리프를 보증하지 않습니다.
+폰트는 읽을 수 있는 stylesheet의 font-face가 필요하며 local() 선언·출처 불명 FontFace·검증할 수 없는 활성 stylesheet는 거부합니다. 여러 src 파일 중 하나만 정상이라고 나머지 손상을 통과시키지 않습니다. SYSTEM_FONT 진단은 실제 폰트와 관계없이 모든 캡처에 포함됩니다. 시스템 폰트와 fallback이 환경에 따라 달라질 수 있음을 알리며 브라우저 간 같은 글리프를 보증하지 않습니다.
 
 ## 자원·출력 한도
 

@@ -38,7 +38,7 @@ capture(target: HTMLElement, options?: CaptureOptions): Promise<CaptureSnapshot>
 | toBlob(options?) | `Promise<CaptureOutput<Blob>>`. 기본 PNG, JPEG/WebP/SVG 선택 |
 | dispose() | 내부 자원 해제·출력 취소. 반복 호출 가능 |
 
-결과는 `{value, meta}`이며 출력 meta에는 width/height/unit, mime, contentRect가 추가됩니다. 캡처 당시 검증 SVG를 재사용합니다. 명시적 crop의 cropRect(원본 CSS px)와 실제 합성된 watermarkRect(출력 unit)가 선택적으로 추가됩니다. 타일 메타데이터는 없습니다.
+결과는 `{value, meta}`이며 출력 meta에는 width/height/unit, mime, contentRect가 추가됩니다. mime은 toBlob·toSvg에서 출력 형식이고 toCanvas에서는 null입니다. 캡처 당시 검증 SVG를 재사용합니다. 명시적 crop의 cropRect(원본 CSS px)와 실제 합성된 watermarkRect(출력 unit)가 선택적으로 추가됩니다. 타일 메타데이터는 없습니다.
 
 출력은 snapshot마다 순차 실행합니다. 중첩 호출은 BUSY, dispose 이후에는 DISPOSED입니다. 출력별 signal/timeoutMs를 받습니다. 반환 Canvas와 생성한 Blob URL은 소비자가 해제합니다.
 
