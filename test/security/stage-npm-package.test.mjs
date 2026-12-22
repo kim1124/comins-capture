@@ -6,13 +6,13 @@ import {run} from '../../scripts/stage-npm-package.mjs';
 
 const ref='refs/heads/main';
 const env={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'kim1124/comins-capture',GITHUB_WORKFLOW_REF:`kim1124/comins-capture/.github/workflows/publish.yml@${ref}`,GITHUB_REF:ref,RUNNER_TEMP:'/owned-runner-temp',GITHUB_SHA:'synthetic-sha',ACTIONS_ID_TOKEN_REQUEST_URL:'synthetic-request',ACTIONS_ID_TOKEN_REQUEST_TOKEN:'synthetic-placeholder',GITHUB_TOKEN:'synthetic-gh-placeholder',NPM_ID_TOKEN:'synthetic-override',NPM_CONFIG_PROVENANCE:'false',NPM_TOKEN:'synthetic-fallback',NODE_AUTH_TOKEN:'synthetic-fallback',npm_config_userconfig:'/private-config',NPM_CONFIG_TOKEN:'synthetic-fallback'};
-const pkg={name:'comins-capture',version:'0.0.2'};
+const pkg={name:'comins-capture',version:'0.0.3'};
 const stageId='00000000-0000-4000-8000-000000000001';
 const success=()=>JSON.stringify({'comins-capture':{name:pkg.name,version:pkg.version,stageId,files:[{path:'private-unused'}]}});
 function execute({stdout=success(),stderr='',exit=0,signal=null,hang=false,spawnError=false,...options}={}){
   const output=[],calls=[],kills=[],cleanups=[];
-  return run({env,packageJson:pkg,args:['./package-artifact/comins-capture-0.0.2.tgz'],
-    prepare:async()=>({workspace:'/owned-runner-temp/unique',artifact:'/artifact/comins-capture-0.0.2.tgz',npmCli:'/official/npm-cli.js',npmVersion:'11.17.0'}),
+  return run({env,packageJson:pkg,args:['./package-artifact/comins-capture-0.0.3.tgz'],
+    prepare:async()=>({workspace:'/owned-runner-temp/unique',artifact:'/artifact/comins-capture-0.0.3.tgz',npmCli:'/official/npm-cli.js',npmVersion:'11.17.0'}),
     cleanup:async p=>cleanups.push(p),write:v=>output.push(v),
     spawn:(command,args,opts)=>{
       calls.push({command,args,opts});const child=new EventEmitter();child.stdout=new EventEmitter();child.stderr=new EventEmitter();
@@ -22,7 +22,7 @@ function execute({stdout=success(),stderr='',exit=0,signal=null,hang=false,spawn
 }
 test('stage wrapper requires official JSON acknowledgement and preserves genuine CLI with isolated config',async()=>{
   const r=await execute();assert.equal(r.code,0);assert.equal(r.report.outcome,'success');assert.deepEqual(r.report.acknowledgement,{name:pkg.name,version:pkg.version,stageId});assert.equal(r.calls.length,1);
-  const {args,opts}=r.calls[0];assert.deepEqual(args.slice(0,4),['/official/npm-cli.js','stage','publish','/artifact/comins-capture-0.0.2.tgz']);
+  const {args,opts}=r.calls[0];assert.deepEqual(args.slice(0,4),['/official/npm-cli.js','stage','publish','/artifact/comins-capture-0.0.3.tgz']);
   for(const flag of ['--json','--ignore-scripts','--logs-max=0','--timing=false','--update-notifier=false','--registry=https://registry.npmjs.org/','--access=public','--loglevel=verbose','--color=false'])assert(args.includes(flag));
   for(const key of ['NPM_ID_TOKEN','NPM_CONFIG_PROVENANCE','NPM_TOKEN','NODE_AUTH_TOKEN','npm_config_userconfig','NPM_CONFIG_TOKEN'])assert.equal(opts.env[key],undefined);
   for(const key of ['GITHUB_SHA','GITHUB_TOKEN','ACTIONS_ID_TOKEN_REQUEST_URL','ACTIONS_ID_TOKEN_REQUEST_TOKEN'])assert.equal(opts.env[key],env[key]);
@@ -31,13 +31,13 @@ test('stage wrapper requires official JSON acknowledgement and preserves genuine
   const workflow=readFileSync(new URL('../../.github/workflows/publish.yml',import.meta.url),'utf8');assert.match(workflow,/node scripts\/stage-npm-package\.mjs "\.\/package-artifact\/\$PACKAGE_FILE"/);
 });
 test('stage wrapper blocks local, wrong identity/ref/version and nonlocal artifact before child creation',async()=>{
-  for(const override of [{env:{}},{env:{...env,GITHUB_REF:'refs/heads/other'}},{env:{...env,GITHUB_WORKFLOW_REF:'other'}},{packageJson:{...pkg,version:'0.0.3'}},{args:['package-artifact/comins-capture-0.0.2.tgz']},{args:['./package-artifact/../comins-capture-0.0.2.tgz']},{args:[]}]){
+  for(const override of [{env:{}},{env:{...env,GITHUB_REF:'refs/heads/other'}},{env:{...env,GITHUB_WORKFLOW_REF:'other'}},{packageJson:{...pkg,version:'0.0.2'}},{packageJson:{...pkg,version:'0.0.4'}},{args:['./package-artifact/comins-capture-0.0.2.tgz']},{args:['./package-artifact/comins-capture-0.0.4.tgz']},{args:['package-artifact/comins-capture-0.0.3.tgz']},{args:['./package-artifact/../comins-capture-0.0.3.tgz']},{args:[]}]){
     const r=await execute(override);assert.equal(r.code,1);assert.equal(r.report.outcome,'not_started');assert.equal(r.calls.length,0);
   }
   const r=await execute({prepare:async()=>({npmVersion:'11.21.1',workspace:'/owned'})});assert.equal(r.calls.length,0);assert.equal(r.report.reason,'preflight_failed');
 });
 test('stage wrapper never infers success from exit alone, wrong ack, malformed output or interruption',async()=>{
-  for(const stdout of ['{}','{','[]',JSON.stringify({stageId}),success().replace('0.0.2','0.0.3'),success().replace(stageId,'not-an-id')]){
+  for(const stdout of ['{}','{','[]',JSON.stringify({stageId}),success().replace('0.0.3','0.0.2'),success().replace('0.0.3','0.0.4'),success().replace(stageId,'not-an-id')]){
     const r=await execute({stdout});assert.equal(r.code,1);assert.equal(r.report.outcome,'unknown');assert.equal(r.report.acknowledgement,null);assert.equal(r.calls.length,1);
   }
   for(const o of [{exit:1},{signal:'SIGTERM'},{hang:true,timeoutMs:5},{stdout:'x'.repeat(2048),maxBytes:1024}]){

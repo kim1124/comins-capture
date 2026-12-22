@@ -29,6 +29,15 @@ Version 0.0.3 adds helper images that reference the same backgrounds to the rast
 copy and requests synchronous decoding. The 12 first-image
 checks included in the 11 suites passed in Safari 27.3.
 
+Safari reverses vertical `box-shadow` and `text-shadow` offsets and misplaces inset
+shadows when it draws an SVG on a canvas. Version 0.0.3 detects this and corrects the shadows in PNG, JPEG and
+Canvas output. SVG output is not affected. Two limits remain:
+
+- If the capture also contains a `drop-shadow()` filter, the correction is not
+  applied, so `box-shadow` and `text-shadow` can still be reversed.
+- The `box-shadow` of an element with, or inside, an `opacity` below 1 can show
+  through the translucent element.
+
 Scrollbar styles are taken from top-level rules, `@media` rules whose
 media condition matches, and readable active `@import` sheets, and are serialized
 without the media condition. Escaped selectors are also checked for relevance.

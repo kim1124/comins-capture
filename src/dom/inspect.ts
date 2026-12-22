@@ -38,9 +38,11 @@ function resizedByTransform(s:CSSStyleDeclaration):boolean {
   if(['inline','contents'].includes(s.display))return false;
   const near=(n:number,expected:number)=>Math.abs(n-expected)<1e-6;
   // A half turn or mirror keeps the measured size; the capture shows the target itself.
-  const angle=/(-?[\d.]+(?:e-?\d+)?)deg$/i.exec(value(s,'rotate'));
+  // A half turn about a diagonal axis swaps width and height, so it needs a single axis.
+  const angle=/^(?:(.+)\s+)?(-?[\d.]+(?:e-?\d+)?)deg$/i.exec(value(s,'rotate'));
+  const keeps=angle&&near(Number(angle[2])%((angle[1]??'z').split(/\s+/).filter(part=>Number(part)!==0).length===1?180:360),0);
   const scale=value(s,'scale');
-  if(!['','none'].includes(scale)&&!scale.split(/\s+/).every(part=>Math.abs(Number(part))===1)||(angle?!near(Number(angle[1])%180,0):!['','none'].includes(value(s,'rotate'))))return true;
+  if(!['','none'].includes(scale)&&!scale.split(/\s+/).every(part=>Math.abs(Number(part))===1)||!keeps&&!['','none'].includes(value(s,'rotate')))return true;
   if(s.transform==='none'||!s.transform)return false;
   // Computed values serialize as matrix() or matrix3d(); unknown syntax fails closed.
   const parsed=/^matrix(3d)?\(([^()]+)\)$/.exec(s.transform),m=parsed?.[2]!.split(',').map(Number)??[];
@@ -167,10 +169,12 @@ export async function inspectDom(root:HTMLElement,op:ManagedOperation,exclude?:r
   const spacedText=()=>{
     // Every browser has these; a DOM without layout keeps the previous behavior.
     if(typeof doc.createTreeWalker!=='function'||typeof doc.createRange!=='function')return false;
-    const walker=doc.createTreeWalker(root,4),range=doc.createRange();let seen=0;
+    const walker=doc.createTreeWalker(root,4),range=doc.createRange();
     for(let text=walker.nextNode();text;text=walker.nextNode()){
-      if(++seen>20_000)return true;
-      range.selectNodeContents(text);if(Array.from(range.getClientRects()).some(r=>r.width>0))return true;
+      op.checkpoint();range.selectNodeContents(text);
+      // A preserved line break has no width, but its line height comes from the font.
+      const rects=Array.from(range.getClientRects()),breaks=/[\n\r]/.test(text.textContent??'')&&rects.some(r=>r.height>0);
+      if(rects.some(r=>r.width>0)||breaks&&!['normal','nowrap'].includes(view!.getComputedStyle(text.parentElement!).whiteSpace))return true;
     }
     return false;
   };
@@ -261,13 +265,18 @@ export async function inspectDom(root:HTMLElement,op:ManagedOperation,exclude?:r
   };
   const excluded=exclude?.length?excludedBoxes(root,nodes,exclude):undefined;
   // Includes excluded elements without a box, whose names must stay private too.
-  const concealed=exclude?.flatMap(selector=>Array.from(root.querySelectorAll(selector),el=>[el,...Array.from(el.querySelectorAll('*'))]).flat());
+  const hidden=new Set<Element>();
+  for(const selector of exclude??[])for(const el of root.querySelectorAll(selector)){
+    op.checkpoint();if(hidden.has(el))continue;
+    hidden.add(el);for(const child of el.querySelectorAll('*'))hidden.add(child);
+  }
+  const concealed=Array.from(hidden);
   const html=root.outerHTML;
   return {root,nodes,fonts,excluded,concealed,documentUrl:doc.URL,resources,sourceSize:{width:box.width,height:box.height},
     assertUnchanged(){
       if(root.outerHTML!==html||!root.isConnected||!fontsUnchanged())throw new CaptureError('SOURCE_CHANGED','capture');
       for(const n of nodes)if(JSON.stringify(styles(n.element))!==JSON.stringify(n.styles)||!still([n.rect],[rect(n.element)]))throw new CaptureError('SOURCE_CHANGED','capture');
       for(const n of nodes)if(n.textRects&&!still(n.textRects,textRects(n.element)))throw new CaptureError('SOURCE_CHANGED','capture');
-    },dispose(){fontsUnchanged=()=>true;nodes.length=0;fonts.length=0;resources.length=0;byUrl.clear();},
+    },dispose(){fontsUnchanged=()=>true;concealed.length=0;nodes.length=0;fonts.length=0;resources.length=0;byUrl.clear();},
   };
 }

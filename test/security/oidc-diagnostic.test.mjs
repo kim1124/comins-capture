@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 const runtime=await import('../../scripts/diagnose-npm-oidc.mjs').catch(error=>{if(error.code==='ERR_MODULE_NOT_FOUND')return {};throw error;});
 const secret=['opaque','secret','never-log'].join('-');
-const environment=()=>({GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'kim1124/comins-capture',GITHUB_REF:'refs/heads/main',GITHUB_WORKFLOW_REF:'kim1124/comins-capture/.github/workflows/publish.yml@refs/heads/main',REQUESTED_VERSION:'0.0.2',ACTIONS_ID_TOKEN_REQUEST_URL:'https://vstoken.actions.githubusercontent.com/path/idtoken?api-version=2.0',ACTIONS_ID_TOKEN_REQUEST_TOKEN:secret});
-const pkg={name:'comins-capture',version:'0.0.2'};
+const environment=()=>({GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'kim1124/comins-capture',GITHUB_REF:'refs/heads/main',GITHUB_WORKFLOW_REF:'kim1124/comins-capture/.github/workflows/publish.yml@refs/heads/main',REQUESTED_VERSION:'0.0.3',ACTIONS_ID_TOKEN_REQUEST_URL:'https://vstoken.actions.githubusercontent.com/path/idtoken?api-version=2.0',ACTIONS_ID_TOKEN_REQUEST_TOKEN:secret});
+const pkg={name:'comins-capture',version:'0.0.3'};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status});
 async function execute({env=environment(),packageJson=pkg,responses=[json({value:secret}),json({token:secret})],fetch:injected,timeoutMs=50}={}){
  assert.equal(typeof runtime.run,'function');const calls=[],logs=[];
@@ -31,7 +31,7 @@ test('truthy NPM_ID_TOKEN overrides GitHub request exactly as npm 11.17; token r
  const fallback=await execute({env:{...environment(),NPM_ID_TOKEN:''}});assert.equal(fallback.calls.length,2);assert.equal(fallback.report.presence.overrideToken,false);
 });
 test('preflight/missing environment and untrusted broker never acquire tokens',async()=>{
- for(const options of [{env:{...environment(),GITHUB_REPOSITORY:'elsewhere'}},{env:{...environment(),REQUESTED_VERSION:'0.0.1'}},{packageJson:{...pkg,version:'0.0.1'}},{packageJson:{...pkg,name:'other'}}]){const r=await execute(options);assert.equal(r.code,1);assert.equal(r.report.reason,'preflight_failed');assert.equal(r.calls.length,0);}
+ for(const options of [{env:{...environment(),GITHUB_REPOSITORY:'elsewhere'}},...['0.0.2','0.0.4'].flatMap(version=>[{env:{...environment(),REQUESTED_VERSION:version}},{packageJson:{...pkg,version}}]),{packageJson:{...pkg,name:'other'}}]){const r=await execute(options);assert.equal(r.code,1);assert.equal(r.report.reason,'preflight_failed');assert.equal(r.calls.length,0);}
  for(const key of ['ACTIONS_ID_TOKEN_REQUEST_TOKEN','ACTIONS_ID_TOKEN_REQUEST_URL']){const env=environment();delete env[key];const r=await execute({env});assert.equal(r.report.reason,'missing_request');assert.equal(r.calls.length,0);}
  const credentialedBroker=new URL(environment().ACTIONS_ID_TOKEN_REQUEST_URL);credentialedBroker.username='placeholder';credentialedBroker.password='placeholder';assert.equal(credentialedBroker.username,'placeholder');assert.equal(credentialedBroker.password,'placeholder');
  for(const [url,reason] of [[secret,'broker_url_invalid'],['http://vstoken.actions.githubusercontent.com/path/idtoken','broker_protocol'],['https://evil.invalid/idtoken','broker_host'],['https://actions.githubusercontent.com.evil.invalid/idtoken','broker_host'],[credentialedBroker.href,'broker_userinfo'],['https://vstoken.actions.githubusercontent.com:444/path/idtoken','broker_port'],['https://vstoken.actions.githubusercontent.com/path/idtoken#placeholder','broker_fragment']]){const r=await execute({env:{...environment(),ACTIONS_ID_TOKEN_REQUEST_URL:url}});assert.equal(r.report.reason,reason);assert.equal(r.calls.length,0);assert.equal(r.report.brokerAttempted,false);assert.equal(r.report.exchangeAttempted,false);}

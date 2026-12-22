@@ -1,4 +1,4 @@
-import {classPrefix,collectScrollbarCss,engineClass,renamedClass} from '../engine/scrollbar-css.js';
+import {classPrefix,collectScrollbarCss,renameEngineClasses} from '../engine/scrollbar-css.js';
 import type {DomInspection,DomNode} from './inspect.js';
 import type {ResolvedResources} from '../resources/resolve.js';
 import type {ManagedOperation} from '../lifecycle/operation.js';
@@ -46,24 +46,25 @@ export async function prepareDom(inspection:DomInspection,resources:ResolvedReso
   // Excluded content is absent from the output, so its scrollbar rules are too. A
   // kept rule that still names an excluded id or class fails instead of leaking it.
   // Renamed engine-namespace classes must not merge with a source class of the new name.
-  const sourceClasses=new Set(inspection.nodes.flatMap(node=>Array.from(node.element.classList)));
-  const prefix=classPrefix(sourceClasses);
+  // The engine also clones display:none elements, which the inspection does not list.
+  const cloned=[inspection.root,...Array.from(inspection.root.querySelectorAll('[class]'))];
+  const prefix=classPrefix(cloned.flatMap(element=>Array.from(element.classList)));
   const hidden=new Set(inspection.concealed),shown=inspection.nodes.map(node=>node.element).filter(element=>!hidden.has(element));
   const names=(list:Iterable<Element>)=>Array.from(list).flatMap(element=>[...(element.id?['#'+element.id]:[]),...Array.from(element.classList,name=>'.'+name)]);
   const shownNames=new Set(hidden.size?names(shown):[]);
   const privateNames=hidden.size?new Set(names(hidden).filter(name=>!shownNames.has(name))):undefined;
   const session=createExtensionSession({scrollbarCss(source){
     if(source!==inspection.root)throw new CaptureError('ENGINE_FAILED','capture');
-    return collectScrollbarCss(source,shown,()=>op.checkpoint(),privateNames,prefix);
+    return collectScrollbarCss(source,shown,()=>op.checkpoint(),privateNames,prefix,cloned);
   },images:[...urls].filter(([,data])=>data.startsWith('data:image/')).map(([url,dataUrl])=>({url,dataUrl})),cloneShallow(source){
     if(source.nodeType!==1)throw new CaptureError('UNSUPPORTED_CONTENT','capture');
     const original=source as HTMLElement,clone=doc.createElement(original.localName);
     for(const attr of original.attributes)if(['id','class','title','lang','dir','colspan','rowspan','scope','span','start','reversed','type','alt','width','height'].includes(attr.name))clone.setAttribute(attr.name,attr.value);
+    if(original.localName==='li'&&/^\s*[+-]?\d/.test(original.getAttribute('value')??''))clone.setAttribute('value',String((original as HTMLLIElement).value));
     // The engine keeps an empty shell for display:none; an excluded one must not carry attributes.
     if(hidden.has(original)&&original.ownerDocument.defaultView?.getComputedStyle(original).display==='none')for(const name of clone.getAttributeNames())clone.removeAttribute(name);
-    if(original.localName==='li'&&/^\s*[+-]?\d/.test(original.getAttribute('value')??''))clone.setAttribute('value',String((original as HTMLLIElement).value));
     // The engine generates .c<number> rules; a source class of that form would match them.
-    for(const name of Array.from(clone.classList))if(engineClass.test(name))clone.classList.replace(name,renamedClass(name,prefix));
+    renameEngineClasses(clone,prefix);
     const node=nodes.get(original);if(node)clone.setAttribute('data-comins-node',node.ref);
     if(node?.image){const data=urls.get(node.image);if(!data)throw new CaptureError('RESOURCE_UNVERIFIABLE','capture');clone.setAttribute('src',data);}
     return clone;

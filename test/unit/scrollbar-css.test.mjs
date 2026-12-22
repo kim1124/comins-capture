@@ -84,10 +84,22 @@ test('nested rules and class attribute selectors that could escape checks reject
  const doc=rules=>({ownerDocument:{styleSheets:[{cssRules:rules}]}});
  assert.throws(()=>collectScrollbarCss(doc([nested]),[{matches:()=>true,classList:[]}],()=>{},new Set(['#secret'])),{code:'UNSUPPORTED_CONTENT'});
  assert.equal(collectScrollbarCss(doc([nested]),[{matches:()=>true,classList:[]}],()=>{}),nested.cssText);
- const attr=style('[class~="c77"]::-webkit-scrollbar');
- assert.throws(()=>collectScrollbarCss(doc([attr]),[{matches:()=>true,classList:['c77'],parentElement:null}],()=>{}),{code:'UNSUPPORTED_CONTENT'});
- assert.equal(collectScrollbarCss(doc([attr]),[{matches:()=>false,classList:['c77'],parentElement:null},{matches:()=>true,classList:['x'],parentElement:null}],()=>{}),'[class~="c77"]::-webkit-scrollbar{background:red}');
- assert.equal(collectScrollbarCss(doc([attr]),[{matches:()=>true,classList:['x77']}],()=>{}),'[class~="c77"]::-webkit-scrollbar{background:red}');
+ const engine={...nested,cssText:'.a::-webkit-scrollbar { width: 8px; .c1 & { color: red; } }'};
+ assert.throws(()=>collectScrollbarCss(doc([engine]),[{matches:()=>true,classList:[]}],()=>{}),{code:'UNSUPPORTED_CONTENT'});
+});
+
+test('a rule rejects only when the rename changes what its class attribute selectors match',()=>{
+ // [class~="name"] and [class*="part"] are enough for this fake element.
+ const element=value=>({get classList(){const list=value.split(/\s+/).filter(Boolean);list.replace=(a,b)=>{value=list.map(n=>n===a?b:n).join(' ');};return list;},
+  getAttribute:()=>value,setAttribute(_,next){value=next;},
+  matches(selector){const name=/^\.((?:\\63 |[\w-])+)$/.exec(selector);if(name)return value.split(/\s+/).includes(name[1].replace('\\63 ','c'));const [,op,wanted]=/class([~*])="([^"]*)"/.exec(selector)??[];return op==='~'?value.split(/\s+/).includes(wanted):op==='*'?value.includes(wanted):true;}});
+ const run=(selector,classes)=>collectScrollbarCss({ownerDocument:{createElement:()=>element(''),styleSheets:[{cssRules:[style(selector)]}]}},[{matches:()=>true,classList:[]}],()=>{},undefined,undefined,classes.map(element));
+ for(const [selector,name] of [['[class~="c77"]','c77'],['[*|class~="c77"]','c77'],['[|class~="c77"]','c77'],['.ok, [class*="source"]','c7'],['[class~="c77"] + .box','c77'],['.ok, .comins-source-c7','c7'],['.ok, .comins-source-\\63 7','c7'],[':not(.comins-source-c7)','c7']])
+  assert.throws(()=>run(selector+'::-webkit-scrollbar',[name]),{code:'UNSUPPORTED_CONTENT'},selector);
+ const variable='.ok::-webkit-scrollbar{background:var(--comins-source-bg,red)}';
+ assert.equal(collectScrollbarCss({ownerDocument:{createElement:()=>element(''),styleSheets:[{cssRules:[style('.ok::-webkit-scrollbar',variable)]}]}},[{matches:()=>true,classList:[]}],()=>{},undefined,undefined,[element('c77')]),variable);
+ for(const [selector,name] of [['[class~="other"]','c77'],['[class~="c77"]','x77'],['[class~="other"] + .box','c77'],['[title="[class]"]','c77'],['[data-class~="c77"]','c77'],['.comins-source-c5','x7'],['.ok, .comins-source-c5','c7'],[':not(.comins-source-c5)','c7']])
+  assert.equal(run(selector+'::-webkit-scrollbar',[name]),selector+'::-webkit-scrollbar{background:red}');
 });
 
 test('the rename prefix avoids every source class that starts with it',async()=>{
@@ -95,4 +107,5 @@ test('the rename prefix avoids every source class that starts with it',async()=>
  assert.equal(classPrefix(['a','c77']),'comins-source-');
  assert.equal(classPrefix(['c77','comins-source-c77']),'comins-source2-');
  assert.equal(classPrefix(['comins-source-x','comins-source2-y']),'comins-source3-');
+ assert.equal(classPrefix(['comins-source-x','comins-source3-y']),'comins-source2-');
 });

@@ -46,6 +46,44 @@ function directHtmlWrapper(root:Element,zoomSupported:boolean):HTMLElement|undef
  if(!zoomSupported||object?.parentElement!==root)return undefined;
  return Array.from(object.children).find(child=>child.namespaceURI==='http://www.w3.org/1999/xhtml'&&child.localName==='div') as HTMLElement|undefined;
 }
+// WebKit draws an SVG image on a canvas with vertical box and text shadow offsets
+// reversed. An ImageBitmap of the same image keeps them, but Safari then loses
+// drop-shadow() filters, so only shadows without that filter take the detour.
+function correctableShadow(svg:string,view:Window & typeof globalThis):boolean {
+ if(!/(?:box|text)-shadow/i.test(svg))return false;
+ const root=new view.DOMParser().parseFromString(svg,'image/svg+xml').documentElement;let shadow=false,filter=false;
+ const read=(style:CSSStyleDeclaration)=>{
+  // Lengths tell a real shadow from none and from the initial keyword in engine resets.
+  if(/\d/.test(style.boxShadow+style.textShadow))shadow=true;
+  if(style.filter.includes('drop-shadow('))filter=true;
+ };
+ for(const element of root.querySelectorAll<HTMLElement>('[style*="shadow" i]'))read(element.style);
+ for(const element of root.querySelectorAll('style')){
+  const text=element.textContent??'';if(!/shadow/i.test(text))continue;
+  const sheet=new view.CSSStyleSheet();sheet.replaceSync(text);
+  for(const rule of sheet.cssRules)if(rule.type===1)read((rule as CSSStyleRule).style);
+ }
+ return shadow&&!filter;
+}
+let shadowsReversed:Promise<boolean>|undefined;
+/** Whether this browser reverses shadows, tested once by drawing one below a box. */
+async function reversesShadows(view:Window & typeof globalThis):Promise<boolean> {
+ if(!view.OffscreenCanvas||!view.createImageBitmap)return false;
+ const image=new view.Image();
+ image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="${SVG}" width="8" height="24"><foreignObject width="8" height="24"><div xmlns="${HTML}" style="width:8px;height:24px;overflow:hidden"><div style="margin-top:8px;width:8px;height:8px;background:#fff;box-shadow:0 8px 0 #000"></div></div></foreignObject></svg>`);
+ try{
+  await image.decode();const ctx=new view.OffscreenCanvas(8,24).getContext('2d',{willReadFrequently:true});if(!ctx)return false;
+  ctx.drawImage(image,0,0);const alpha=(y:number)=>ctx.getImageData(4,y,1,1).data[3]!;
+  return alpha(4)>127&&alpha(20)<128;
+ }catch{return false;}finally{image.removeAttribute('src');}
+}
+/** Draws a decoded SVG image at the origin with shadows where the source has them. */
+async function drawSvg(ctx:CanvasRenderingContext2D,image:HTMLImageElement,svg:string,doc:Document,context:import('../engine/contract.js').OperationContext):Promise<void> {
+ const view=doc.defaultView!;
+ if(!correctableShadow(svg,view)||!await(shadowsReversed??=reversesShadows(view))){context.checkpoint();ctx.drawImage(image,0,0);return;}
+ context.checkpoint();const bitmap=await view.createImageBitmap(image);
+ try{context.checkpoint();ctx.drawImage(bitmap,0,0);}finally{bitmap.close();}
+}
 function checkCanvasSize(size:{width:number;height:number}):void {
  if(![size.width,size.height].every(n=>Number.isSafeInteger(n)&&n>0&&n<=8192)||size.width*size.height>32_000_000)
   throw new CaptureError('OUTPUT_LIMIT','output');
@@ -194,7 +232,7 @@ export function createSvgRenderer(doc:Document):SvgRenderer {
      await image.decode();context.checkpoint();
      source.width=sourceSize.width;source.height=sourceSize.height;
      const sourceContext=source.getContext('2d');if(!sourceContext)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');
-     sourceContext.drawImage(image,0,0);context.checkpoint();
+     await drawSvg(sourceContext,image,output.svg,doc,context);context.checkpoint();
      canvas=doc.createElement('canvas');canvas.width=plan.outputSize.width;canvas.height=plan.outputSize.height;
      const ctx=canvas.getContext('2d');if(!ctx)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');
      if(plan.background){ctx.fillStyle=plan.background;ctx.fillRect(0,0,canvas.width,canvas.height);}
@@ -206,7 +244,7 @@ export function createSvgRenderer(doc:Document):SvgRenderer {
    }
    const image=new view.Image();image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(compose(output,plan,doc));
    let canvas:HTMLCanvasElement|undefined;
-   try{await image.decode();context.checkpoint();canvas=doc.createElement('canvas');canvas.width=plan.outputSize.width;canvas.height=plan.outputSize.height;const ctx=canvas.getContext('2d');if(!ctx)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');ctx.drawImage(image,0,0);if(watermark)await paintWatermark(canvas,watermark,plan,doc,context);context.checkpoint();return canvas;}
+   try{await image.decode();context.checkpoint();canvas=doc.createElement('canvas');canvas.width=plan.outputSize.width;canvas.height=plan.outputSize.height;const ctx=canvas.getContext('2d');if(!ctx)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');await drawSvg(ctx,image,output.svg,doc,context);if(watermark)await paintWatermark(canvas,watermark,plan,doc,context);context.checkpoint();return canvas;}
    catch(error){if(canvas){canvas.width=0;canvas.height=0;}throw error;}
    finally{image.onload=image.onerror=null;image.removeAttribute('src');}
   },

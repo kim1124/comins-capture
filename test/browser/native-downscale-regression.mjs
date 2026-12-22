@@ -50,7 +50,7 @@ async function tracked(work,{fault,controller}={}){
  document.createElement=function(...args){const value=create.apply(this,args);if(args[0]==='canvas')allocated.push(value);return value;};
  CanvasRenderingContext2D.prototype.drawImage=function(...args){
   if(args[0] instanceof HTMLCanvasElement){draws.push({source:{width:args[0].width,height:args[0].height},arguments:args.slice(1)});if(fault==='final-draw')throw Error('authored-final-draw-failure');}
-  const result=draw.apply(this,args);if(fault==='source-draw-abort'&&args[0] instanceof HTMLImageElement)controller.abort();return result;
+  const result=draw.apply(this,args);if(fault==='source-draw-abort'&&(args[0] instanceof HTMLImageElement||args[0] instanceof ImageBitmap))controller.abort();return result;
  };
  try{return {value:await work(),allocated,draws};}
  catch(error){return {error,allocated,draws};}

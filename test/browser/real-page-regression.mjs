@@ -122,6 +122,88 @@ await check('engine-class-unrelated-attribute-scrollbar',async()=>{
  const style=css('[class~="other"]::-webkit-scrollbar{width:24px}');
  try{root.innerHTML='<div class="c77">a</div><div class="other" style="overflow:scroll;height:40px"></div>';const {svg}=await pixels();expect(svg.includes('[class~="other"]'),'kept rule');}finally{style.remove();}
 });
+await check('engine-class-unrelated-attribute-ancestor',async()=>{
+ const style=css('[class~="other"]::-webkit-scrollbar{width:24px}');
+ try{root.innerHTML='<div class="c77"><div class="other" style="overflow:scroll;height:40px"></div></div>';const actual=await pixels();root.firstChild.className='x77';expect(same(actual,await pixels()),'pixel comparison');}finally{style.remove();}
+});
+await check('engine-class-rename-hidden-element',async()=>{
+ const style=css('.c77::-webkit-scrollbar{width:8px}');
+ try{root.innerHTML='<div class="c77" style="overflow:scroll;height:40px"></div><div class="comins-source-c77" style="display:none"></div>';
+  expect((await pixels()).svg.includes('comins-source2-c77'),'free prefix');}finally{style.remove();}
+});
+for(const [name,selector] of [['new-match','.ok::-webkit-scrollbar, [class~="comins-source-c77"]::-webkit-scrollbar'],['namespace','[*|class~="c77"]::-webkit-scrollbar'],['hidden-sibling','[class~="c78"] + .c77::-webkit-scrollbar']])await check('engine-class-attribute-'+name,async()=>{
+ const style=css(selector+'{width:24px}');
+ try{root.innerHTML='<div class="ok" style="overflow:scroll;height:40px"></div><div class="c78" style="display:none"></div><div class="c77" style="overflow:scroll;height:40px"></div>';
+  let code;try{await pixels();}catch(e){code=`${e.code}/${e.stage}`;}expect(code==='UNSUPPORTED_CONTENT/capture',`unexpected ${code}`);}finally{style.remove();}
+});
+await check('excluded-hidden-list-value',async()=>{
+ root.innerHTML='<ol><li class="omit" style="display:none" value="98765">x</li><li>a</li></ol>';expect(!(await pixels({exclude:['.omit']})).svg.includes('98765'),'excluded value in output');
+});
+await check('nested-exclusions',async()=>{
+ let html='x';for(let i=0;i<400;i++)html=`<div class="omit deep" style="overflow:hidden">${html}</div>`;root.innerHTML=html+'<p>ok</p>';expect(!(await pixels({exclude:['.omit','.deep']})).svg.includes('>x<'),'excluded text');
+});
+await check('ancestor-diagonal-half-turn',async()=>{
+ const parent=document.createElement('div');root.before(parent);parent.append(root);
+ try{for(const [turn,wanted] of [['1 1 0 180deg','UNSUPPORTED_CONTENT'],['x 180deg',undefined],['180deg',undefined]]){parent.style.rotate=turn;root.style.cssText='width:100px;height:100px';root.innerHTML='<div style="width:80px;height:20px">A</div>';
+  let code;try{await pixels();}catch(e){code=e.code;}expect(code===wanted,`${turn} ${code}`);}}finally{parent.replaceWith(root);}
+});
+for(const [name,selector] of [['other-compound','.box[class*="source"]'],['other-tag','.wrap > section[class*="source"]'],['other-name','.box, .comins-source-c5'],['created-name-other-tag','.box, p.comins-source-c7']])await check('engine-class-unchanged-'+name,async()=>{
+ const style=css(selector.split(', ').map(part=>part+'::-webkit-scrollbar').join(', ')+'{width:24px}'),html=name=>`<div class="wrap"><div class="${name}">a</div><section class="box source" style="overflow:scroll;height:40px"></section></div>`;
+ try{root.innerHTML=html('c7');const actual=await pixels();root.innerHTML=html('x7');expect(same(actual,await pixels()),'pixel comparison');}finally{style.remove();}
+});
+for(const [name,selector] of [['same-compound','.box[class*="source"]'],['ancestor','.wrap[class*="source"] > .box'],['function',':is(.box[class*="source"])'],['not',':not(div[class~="c7"])'],['has','.wrap:has(div[class~="c7"])'],['non-breaking-space','.foo\u00a0bar[class~="c9"]']])await check('engine-class-changed-'+name,async()=>{
+ const style=css(`.ok::-webkit-scrollbar, ${selector}::-webkit-scrollbar{width:24px}`);
+ try{root.innerHTML='<div class="ok" style="overflow:scroll;height:40px"></div><div class="wrap c8"><div class="box c7" style="overflow:scroll;height:40px"></div><div class="foo\u00a0bar c9" style="overflow:scroll;height:40px"></div></div>';let code;try{await pixels();}catch(e){code=`${e.code}/${e.stage}`;}expect(code==='UNSUPPORTED_CONTENT/capture',`unexpected ${code}`);}finally{style.remove();}
+});
+// WebKit draws an SVG image on a canvas with vertical shadow offsets reversed.
+const red=(canvas,x,y)=>{const k=canvas.width/200,[r,g,b]=canvas.getContext('2d').getImageData(Math.floor(x*k),Math.floor(y*k),1,1).data;return r>200&&g<120&&b<120;};
+for(const [name,style,at,not] of [['down','box-shadow:0 20px 0 red',[100,160],[100,40]],['up','box-shadow:0 -20px 0 red',[100,40],[100,160]],['left','box-shadow:-20px 0 0 red',[40,100],[160,100]],['inset','box-shadow:inset 0 14px 0 red',[100,57],[100,143]],['text','background:none;font:100px/100px Arial;text-shadow:0 -60px 0 red',[56,40],[56,175]],['drop-shadow','filter:drop-shadow(0 20px 0 red)',[100,160],[100,40]]])await check('shadow-'+name,async()=>{
+ root.innerHTML=`<div style="width:200px;height:200px;background:#fff"><div style="position:relative;left:50px;top:50px;width:100px;height:100px;background:#00f;color:#00f;${style}">${name==='text'?'<b>I</b>'.replace('I','\u2588'):''}</div></div>`;
+ const shot=await capture(root.firstChild);
+ try{
+  for(const size of [undefined,{kind:'scale',value:.5},{kind:'scale',value:2}]){
+   const canvas=(await shot.toCanvas(size&&{size})).value;
+   expect(red(canvas,...at)&&!red(canvas,...not),`direction at ${size?.value??1}`);
+  }
+  // The same points inside a crop that starts 10px in and is 180px wide.
+  for(const value of [.5,1,2]){
+   const canvas=(await shot.toCanvas({crop:{x:10,y:10,width:180,height:180},size:{kind:'scale',value}})).value,crop=([x,y])=>[(x-10)/.9,(y-10)/.9];
+   expect(red(canvas,...crop(at))&&!red(canvas,...crop(not)),`direction in crop at ${value}`);
+  }
+  for(const format of ['png','jpeg']){
+   const bitmap=await createImageBitmap((await shot.toBlob({format,background:'#fff'})).value),canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
+   expect(red(canvas,...at)&&!red(canvas,...not),`direction in ${format}`);
+  }
+ }finally{shot.dispose();}
+});
+const shadowed=text=>`<div style="width:200px;height:200px;background:#fff"><div style="position:relative;left:50px;top:50px;width:100px;height:100px;background:#00f;box-shadow:0 20px 0 red">${text}</div></div>`;
+await check('shadow-text-mentions-filter',async()=>{
+ root.innerHTML=shadowed('drop-shadow(0 0 0 red)');const shot=await capture(root.firstChild);
+ try{expect(red((await shot.toCanvas()).value,100,160),'direction');}finally{shot.dispose();}
+});
+await check('shadow-generated',async()=>{
+ const style=css('.sg::before{content:"";position:absolute;left:0;top:0;width:100px;height:100px;background:#00f;box-shadow:0 20px 0 red}');
+ try{root.innerHTML='<div style="width:200px;height:200px;background:#fff"><div class="sg" style="position:relative;left:50px;top:50px;width:100px;height:100px"></div></div>';const shot=await capture(root.firstChild);
+  try{expect(red((await shot.toCanvas()).value,100,160),'direction');}finally{shot.dispose();}}finally{style.remove();}
+});
+await check('shadow-bitmap-ownership',async()=>{
+ // Only browsers that reverse shadows take the ImageBitmap path.
+ const original=window.createImageBitmap,open=new Set();let calls=0,mode='',controller;
+ window.createImageBitmap=async(...args)=>{calls++;if(mode==='fail')throw new DOMException('x','InvalidStateError');const bitmap=await original.apply(window,args),close=bitmap.close.bind(bitmap);open.add(bitmap);bitmap.close=()=>{open.delete(bitmap);close();};if(mode==='abort')controller.abort();return bitmap;};
+ try{
+  root.innerHTML=shadowed('');const shot=await capture(root.firstChild);
+  try{
+   for(const value of [.5,1,2])await shot.toCanvas({size:{kind:'scale',value}});
+   expect(open.size===0,'bitmap retained');
+   if(calls){
+    expect(calls===3,`${calls} bitmaps`);
+    mode='fail';let code;try{await shot.toCanvas();}catch(e){code=`${e.code}/${e.stage}`;}expect(code==='ENGINE_FAILED/output',`failure ${code}`);
+    mode='abort';controller=new AbortController();code='';try{await shot.toCanvas({signal:controller.signal});}catch(e){code=e.code;}await new Promise(r=>setTimeout(r,50));expect(code==='ABORTED'&&open.size===0,`abort ${code} ${open.size}`);
+   }
+  }finally{shot.dispose();}
+  root.innerHTML='<div style="width:50px;height:50px;background:red">box-shadow: 0 0 0 red</div>';calls=0;mode='';const plain=await capture(root.firstChild);try{await plain.toCanvas();expect(calls===0,'capture without a shadow took the bitmap path');}finally{plain.dispose();}
+ }finally{window.createImageBitmap=original;}
+});
 await check('engine-class-attribute-scrollbar',async()=>{
  const style=css('[class~="c77"]::-webkit-scrollbar{width:24px}');
  try{root.innerHTML='<div class="c77" style="overflow:scroll;height:40px"></div>';let code;try{await pixels();}catch(e){code=`${e.code}/${e.stage}`;}expect(code==='UNSUPPORTED_CONTENT/capture',`unexpected ${code}`);}finally{style.remove();}
@@ -138,10 +220,15 @@ await check('disguised-image-bytes',async()=>{
 });
 await check('whitespace-only-text-font',async()=>{
  const style=css(`@font-face{font-family:SpaceFace;src:url("${fontData}");unicode-range:U+0020}`),box='<i style="display:inline-block;width:20px;height:20px;background:blue"></i>';
- try{for(const [html,wanted] of [[`<pre style="font:40px SpaceFace,serif;margin:0">   ${box}</pre>`,1],[`<p style="font:40px SpaceFace,serif;margin:0">${box} ${box}</p>`,1],[`<div style="font:40px SpaceFace,serif">\n  ${box}\n</div>`,0]]){
+ try{for(const [html,wanted] of [[`<pre style="font:40px SpaceFace,serif;margin:0">   ${box}</pre>`,1],[`<p style="font:40px SpaceFace,serif;margin:0">${box} ${box}</p>`,1],[`<div style="font:40px SpaceFace,serif">\n  ${box}\n</div>`,0],[`<div style="font:40px SpaceFace,serif">${' <!---->'.repeat(20_001)}${box}</div>`,0]]){
    const urls=[];root.innerHTML=html;await pixels({resources:{resolve:async request=>{urls.push(request.url);return new Blob([font],{type:'font/ttf'});}}});
    expect(urls.length===wanted,`font requests ${urls.length} for ${html.slice(0,24)}`);
   }}finally{style.remove();}
+});
+await check('preserved-line-break-font',async()=>{
+ const style=css(`@font-face{font-family:BreakFace;src:url("${fontData}")}`);
+ try{for(const [space,wanted] of [['pre',1],['normal',0]]){let count=0;root.innerHTML=`<div style="font:40px BreakFace,serif;white-space:${space}">\n</div><div style="height:9px;background:red"></div>`;
+  await pixels({resources:{resolve:async()=>{count++;return new Blob([font],{type:'font/ttf'});}}});expect(count===wanted,`${space} ${count}`);}}finally{style.remove();}
 });
 await check('carriage-return-text',async()=>{
  for(const tag of ['p','pre']){const p=document.createElement(tag);p.textContent='Hello\r\nWorld';root.replaceChildren(p);const actual=await pixels();p.textContent='Hello\nWorld';expect(same(actual,await pixels()),'pixel comparison '+tag);}
