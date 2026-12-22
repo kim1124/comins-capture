@@ -4,7 +4,7 @@
 
 # 프레임워크 연동
 
-`0.0.2`의 공개 `capture()`를 Vanilla·React·Vue·Svelte에서 소비합니다. 프레임워크별 별도 패키지나 hook export는 없으며 Core는 해당 runtime에 의존하지 않습니다.
+`0.0.3`의 공개 `capture()`를 Vanilla·React·Vue·Svelte에서 소비합니다. 프레임워크별 별도 패키지나 hook export는 없으며 Core는 해당 runtime에 의존하지 않습니다.
 
 | 환경 | 예제 | 렌더·정리 계약 |
 |---|---|---|

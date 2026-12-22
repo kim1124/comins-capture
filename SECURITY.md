@@ -31,8 +31,7 @@ resolver. Referenced DOM, CSS, images, and fonts can contain untrusted input.
 - Only prepared resources may cross the internal engine and SVG verification
   boundaries. Engine-specific acquisition must not bypass resource policy.
 - Preparation and output limits, cancellation, timeout, and disposal must
-  remain effective. Resource byte limits apply after acquisition and do not
-  constitute a streaming download limit.
+  remain effective. Resource byte limits (16,000,000 per resource and 64,000,000 per capture, counting an `<img>` per occurrence and other resources once per URL) are checked during acquisition. Content-Length can reject before reading; streamed bytes stop and cancel the reader on overflow or abort. Resolver/memory Blob sizes are checked before preparation. Embedded resource URIs in the inline CSS of the clone are limited to 128,000,000 characters in total and the capture-stage SVG to 32,000,000 characters; exceeding either reports OUTPUT_LIMIT/capture. These checks do not bound memory already allocated before each check, the temporary SVG used for raster output, transport-internal buffering, or allocations already made by a consumer resolver.
 - Capturing must not add telemetry or transmit DOM content without consumer
   opt-in. Third-party engines remain internal to the adapter boundary.
 

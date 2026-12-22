@@ -8,6 +8,8 @@ export interface ResourceEntry {
   readonly kind: ResourceKind;
   readonly url: string;
   readonly dependsOn: readonly string[];
+  /** Occurrences grouped under one transport and decode. */
+  readonly references?: number;
   readonly memory?: Blob;
 }
 export interface ResourceOptions {
@@ -46,6 +48,30 @@ function blobCopy(value: Blob): Blob {
   try { return Blob.prototype.slice.call(value, 0, value.size, value.type); }
   catch { throw new CaptureError('RESOURCE_FAILED', 'prepare'); }
 }
+const RESOURCE_LIMIT=16_000_000,TOTAL_LIMIT=64_000_000;
+function checkSize(size:number,remaining:number):void {
+ if(size<=0||size>RESOURCE_LIMIT||size>remaining)throw new CaptureError('OUTPUT_LIMIT','prepare');
+}
+async function boundedBody(response:Response,remaining:number,operation:ManagedOperation):Promise<Blob> {
+ const limit=Math.min(RESOURCE_LIMIT,remaining),length=response.headers.get('content-length');
+ if(length!==null&&/^\d+$/.test(length)&&Number(length)>limit){void response.body?.cancel().catch(()=>{});throw new CaptureError('OUTPUT_LIMIT','prepare');}
+ if(!response.body){checkSize(0,remaining);}
+ const reader=response.body!.getReader(),chunks:Uint8Array<ArrayBuffer>[]=[];
+ const cancel=()=>{void reader.cancel().catch(()=>{});};
+ operation.signal.addEventListener('abort',cancel,{once:true});
+ let size=0,done=false;
+ try {
+  operation.checkpoint();
+  while(true){
+   const chunk=await operation.wait(()=>reader.read());
+   if(chunk.done){done=true;break;}
+   size+=chunk.value.byteLength;if(size>limit)throw new CaptureError('OUTPUT_LIMIT','prepare');
+   chunks.push(new Uint8Array(chunk.value));
+  }
+  checkSize(size,remaining);
+  return new Blob(chunks,{type:response.headers.get('content-type')??''});
+ }finally{operation.signal.removeEventListener('abort',cancel);if(!done)cancel();reader.releaseLock();}
+}
 /** Resolves bytes only. Collecting/replacing CSS, fonts and SVG references is a separate mandatory stage. */
 export async function resolveResources(
   input: readonly ResourceEntry[], base: string, options: ResourceTransportOptions, operation: ManagedOperation,
@@ -59,7 +85,7 @@ export async function resolveResources(
   try {
     // Copy the manifest before invoking any asynchronous consumer code.
     for (const item of input) {
-      if (!/^r\d+$/.test(item.resourceRef) || entries.has(item.resourceRef) || !['image','font'].includes(item.kind))
+      if ((item.references!==undefined&&(!Number.isSafeInteger(item.references)||item.references<1))||!/^r\d+$/.test(item.resourceRef) || entries.has(item.resourceRef) || !['image','font'].includes(item.kind))
         throw new Error();
       entries.set(item.resourceRef, { ...item, url: new URL(item.url, base).href, dependsOn: [...item.dependsOn] });
     }
@@ -80,11 +106,14 @@ export async function resolveResources(
   if (order.length!==entries.size) throw new CaptureError('RESOURCE_UNVERIFIABLE','prepare');
   const cache = new Map<string,Blob>(), resolved = new Map<string,Blob>();
   const key = (entry: ResourceEntry) => JSON.stringify([entry.kind,entry.url]);
-  let disposed = false;
+  let disposed = false,total=0;
   try {
-    for (const entry of entries.values()) if (entry.memory !== undefined) cache.set(key(entry),blobCopy(entry.memory));
+    for (const entry of entries.values()) if (entry.memory !== undefined) {const copy=blobCopy(entry.memory);checkSize(copy.size,TOTAL_LIMIT);cache.set(key(entry),copy);}
     for (const entry of order) {
       operation.checkpoint();
+      const references=entry.references??1, available=Math.floor((TOTAL_LIMIT-total)/references);
+      // A spent budget cannot accept any resource, so do not ask for one.
+      if(available<1)throw new CaptureError('OUTPUT_LIMIT','prepare');
       let bytes=cache.get(key(entry));
       if (!bytes && resolver) {
         try {
@@ -105,10 +134,10 @@ export async function resolveResources(
             (response.url && new URL(response.url).origin!==new URL(request.url).origin)) {
             void response.body?.cancel().catch(()=>{});throw new Error();
           }
-          bytes=await operation.wait(()=>response.blob());
-        } catch { operation.checkpoint();throw new CaptureError('RESOURCE_FAILED','prepare'); }
+          bytes=await boundedBody(response,available,operation);
+        } catch(error) { operation.checkpoint();if(error instanceof CaptureError&&error.code==='OUTPUT_LIMIT')throw error;throw new CaptureError('RESOURCE_FAILED','prepare'); }
       }
-      operation.checkpoint();cache.set(key(entry),bytes);resolved.set(entry.resourceRef,bytes);
+      operation.checkpoint();checkSize(bytes.size,available);total+=bytes.size*references;cache.set(key(entry),bytes);resolved.set(entry.resourceRef,bytes);
     }
     return {
       get(ref) { if(disposed) throw new CaptureError('DISPOSED','prepare');const value=resolved.get(ref);if(!value)throw new CaptureError('RESOURCE_UNVERIFIABLE','prepare');return value; },

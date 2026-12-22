@@ -8,12 +8,12 @@ historical implementation plans and dated verification records.
 [Comins Brand](https://comins-website.vercel.app/ko/) ·
 [Capture introduction](https://comins-website.vercel.app/ko/capture/)
 
-## Single-output scope and published 0.0.2
+## Single-output scope of 0.0.3
 
-This guide describes the 0.0.2 contract, published to npm on 2026-10-24. Static
+This guide describes the 0.0.3 contract. Static
 connected HTMLElement capture, single PNG/JPEG/Canvas/foreignObject SVG,
-conditional native WebP and ISO/JIS paper presets are implemented. The API is
-unchanged from 0.0.1. See the [support guide](user/08-browser-support.md) for
+conditional native WebP and ISO/JIS paper presets are implemented. Version 0.0.3
+adds raster crop, watermarks and restricted block exclusion to 0.0.2. See the [support guide](user/08-browser-support.md) for
 browser versions and exact limits.
 
 ### Verification records before publication

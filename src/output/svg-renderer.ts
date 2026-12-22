@@ -1,7 +1,46 @@
+import {prepareWatermark,appendWatermark,watermarkSvg,type PreparedWatermark} from './watermark.js';
 import type {SvgRenderer,VerifiedSvg} from '../engine/contract.js';
 import type {LayoutPlan} from '../geometry/layout.js';
 import {CaptureError} from '../errors.js';
+import {mapCssUrls} from '../resources/css.js';
 const SVG='http://www.w3.org/2000/svg';
+const HTML='http://www.w3.org/1999/xhtml';
+
+// WebKit can finish decoding the outer SVG before painting a CSS background.
+// A clipped, synchronous XHTML image primes the same resource on the first
+// draw. Keep it outside the captured layout and out of the public SVG.
+function prepareRasterImages(root:Element,object:Element,view:Window & typeof globalThis):void {
+ for(const image of Array.from(root.getElementsByTagNameNS(HTML,'img')))image.setAttribute('decoding','sync');
+ if(!view.CSS?.supports?.('clip-path','inset(50%)'))return;
+ const urls=new Set<string>();
+ const collect=(style:CSSStyleDeclaration)=>{
+  const css=style.backgroundImage;
+  if(!css.includes('data:image/'))return;
+  mapCssUrls(css,url=>{
+   if(/^data:image\/(?:png|jpeg|webp);base64,/.test(url))urls.add(url);
+   return url;
+  });
+ };
+ for(const element of root.querySelectorAll<HTMLElement>('[style*="data:image/"]'))collect(element.style);
+ // The engine can also put shared and pseudo-element backgrounds in rules.
+ for(const style of root.querySelectorAll('style')){
+  const text=style.textContent??'';
+  if(!text.includes('data:image/'))continue;
+  const sheet=new view.CSSStyleSheet();
+  sheet.replaceSync(text);
+  for(const rule of sheet.cssRules)if(rule.type===1)collect((rule as CSSStyleRule).style);
+ }
+ if(!urls.size)return;
+ const doc=object.ownerDocument,fragment=doc.createDocumentFragment();
+ for(const url of urls){
+  const image=doc.createElementNS(HTML,'img');
+  image.setAttribute('style','all:initial!important;position:absolute!important;display:block!important;left:0!important;top:0!important;width:1px!important;height:1px!important;clip-path:inset(50%)!important');
+  image.setAttribute('decoding','sync');
+  image.setAttribute('src',url);
+  fragment.append(image);
+ }
+ object.prepend(fragment);
+}
 function directHtmlWrapper(root:Element,zoomSupported:boolean):HTMLElement|undefined {
  const object=root.querySelector('foreignObject');
  if(!zoomSupported||object?.parentElement!==root)return undefined;
@@ -36,14 +75,13 @@ export function textZoomPair(zoom:number):{intermediate:number;inverse:number} {
  return fallback;
 }
 /** Recompose one complete output from validated content without reading the live source. */
-function compose(output:VerifiedSvg,plan:LayoutPlan,doc:Document):string {
+function compose(output:VerifiedSvg,plan:LayoutPlan,doc:Document,watermark?:PreparedWatermark|null):string {
  const view=doc.defaultView;if(!view)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');
  const parsed=new view.DOMParser().parseFromString(output.svg,'image/svg+xml'),root=parsed.documentElement;
  if(parsed.querySelector('parsererror')||root.querySelectorAll('foreignObject').length!==1)throw new CaptureError('OUTPUT_MISMATCH','output');
- // SVG decode can finish before nested HTML images paint; raster reads need synchronous image decoding.
- if(plan.unit==='px')for(const image of Array.from(root.getElementsByTagNameNS('http://www.w3.org/1999/xhtml','img')))image.setAttribute('decoding','sync');
  const node=(tag:string,attrs:Record<string,string|number>)=>{const n=parsed.createElementNS(SVG,tag);for(const [key,value] of Object.entries(attrs))n.setAttribute(key,String(value));return n;};
  const object=root.querySelector('foreignObject')!,wrapper=directHtmlWrapper(root,Boolean(view.CSS?.supports?.('zoom','2')));
+ if(plan.unit==='px'&&output.svg.includes('data:image/'))prepareRasterImages(root,object,view);
  const direct=Boolean(wrapper);
  // Physical SVG scaling also displaces WebKit HTML clips. Compose this path in CSS pixels.
  const factor=direct&&plan.unit==='mm'?96/25.4:1;
@@ -93,7 +131,7 @@ function compose(output:VerifiedSvg,plan:LayoutPlan,doc:Document):string {
   const htmlClip=parsed.createElementNS('http://www.w3.org/1999/xhtml','div'),position=parsed.createElementNS('http://www.w3.org/1999/xhtml','div');
   // Engine tag resets set div to inline; both isolated wrappers must declare block layout.
   htmlClip.setAttribute('style',`all:initial;display:block;box-sizing:border-box;position:relative;overflow:hidden;clip-path:inset(0);width:${clip.width}px;height:${clip.height}px;`);
-  position.setAttribute('style',`all:initial;display:block;box-sizing:border-box;position:absolute;left:${draw.x-clip.x+offsetX}px;top:${draw.y-clip.y+offsetY}px;width:${draw.width}px;height:${draw.height}px;overflow:hidden;clip-path:inset(0);`);
+  position.setAttribute('style',`all:initial;display:block;box-sizing:border-box;position:absolute;left:${draw.x-clip.x+offsetX-layout.cropRect.x*layout.scaleX}px;top:${draw.y-clip.y+offsetY-layout.cropRect.y*layout.scaleY}px;width:${output.sourceSize.width*layout.scaleX}px;height:${output.sourceSize.height*layout.scaleY}px;overflow:hidden;clip-path:inset(0);`);
   wrapper.replaceWith(htmlClip);htmlClip.append(position);position.append(wrapper);
   object.setAttribute('x',String(clip.x));object.setAttribute('y',String(clip.y));
   object.setAttribute('width',String(clip.width));object.setAttribute('height',String(clip.height));
@@ -101,7 +139,7 @@ function compose(output:VerifiedSvg,plan:LayoutPlan,doc:Document):string {
   // Keep verified font/style rules outside the source viewport with the SVG root.
  }else{
   // Preserve engines that already pair a reciprocal SVG group scale with HTML zoom.
-  const positioned=node('g',{transform:`matrix(${layout.scaleX} 0 0 ${layout.scaleY} 0 0)`});
+  const positioned=node('g',{transform:`matrix(${layout.scaleX} 0 0 ${layout.scaleY} ${-layout.cropRect.x*layout.scaleX} ${-layout.cropRect.y*layout.scaleY})`});
   while(root.firstChild)positioned.append(root.firstChild);
   source.append(positioned);
  }
@@ -115,31 +153,45 @@ function compose(output:VerifiedSvg,plan:LayoutPlan,doc:Document):string {
   while(root.firstChild)inverse.append(root.firstChild);
   root.append(inverse);
  }
+ if(watermark)appendWatermark(root,watermark,parsed);
  const suffix=plan.unit==='mm'?'mm':'';
  root.setAttribute('width',`${plan.outputSize.width}${suffix}`);root.setAttribute('height',`${plan.outputSize.height}${suffix}`);
  root.setAttribute('viewBox',`0 0 ${plan.outputSize.width} ${plan.outputSize.height}`);root.setAttribute('preserveAspectRatio','none');
  return new view.XMLSerializer().serializeToString(parsed);
 }
+async function paintWatermark(canvas:HTMLCanvasElement,watermark:PreparedWatermark,plan:LayoutPlan,doc:Document,context:import('../engine/contract.js').OperationContext):Promise<void> {
+ const image=new doc.defaultView!.Image();
+ try {
+  image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(watermarkSvg(watermark,plan,doc));
+  await image.decode();context.checkpoint();
+  const ctx=canvas.getContext('2d');if(!ctx)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');
+  ctx.drawImage(image,0,0);context.checkpoint();
+ }finally{image.onload=image.onerror=null;image.removeAttribute('src');}
+}
 export function createSvgRenderer(doc:Document):SvgRenderer {
  return {
-  serialize(output,plan){
-   if(plan.unit==='css-px'&&!plan.background&&plan.outputSize.width===output.sourceSize.width&&plan.outputSize.height===output.sourceSize.height)return output.svg;
-   return compose(output,plan,doc);
+  prepareWatermark(input,plan,context){return prepareWatermark(input,plan,doc,context);},
+  serialize(output,plan,watermark){
+   if(!watermark&&plan.cropRect.x===0&&plan.cropRect.y===0&&plan.cropRect.width===output.sourceSize.width&&plan.cropRect.height===output.sourceSize.height&&plan.unit==='css-px'&&!plan.background&&plan.outputSize.width===output.sourceSize.width&&plan.outputSize.height===output.sourceSize.height)return output.svg;
+   return compose(output,plan,doc,watermark);
   },
-  async render(output,context,plan){
+  async render(output,context,plan,watermark){
    context.checkpoint();const view=doc.defaultView;if(!view)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');
+   checkCanvasSize(plan.outputSize);
    const shrinking=plan.unit==='px'&&plan.scaleX<=1&&plan.scaleY<=1&&(plan.scaleX<1||plan.scaleY<1);
-   const direct=shrinking&&Boolean(directHtmlWrapper(new view.DOMParser().parseFromString(output.svg,'image/svg+xml').documentElement,Boolean(view.CSS?.supports?.('zoom','2'))));
-   if(direct){
-    // Fix original line layout into pixels before shrinking; CSS zoom can reshape tight text.
+   const crop=plan.cropRect,cropped=Boolean(crop&&(crop.x!==0||crop.y!==0||crop.width!==output.sourceSize.width||crop.height!==output.sourceSize.height));
+   const nativeShrinking=shrinking&&(cropped||Boolean(directHtmlWrapper(new view.DOMParser().parseFromString(output.svg,'image/svg+xml').documentElement,Boolean(view.CSS?.supports?.('zoom','2')))));
+   if(nativeShrinking){
+    // Fix original layout into pixels before shrinking. Cropped reciprocal sources
+    // also need native Canvas sampling to retain fractional source-local ROI pixels.
     const sourceSize={width:Math.ceil(output.sourceSize.width),height:Math.ceil(output.sourceSize.height)};
     checkCanvasSize(plan.outputSize);checkCanvasSize(sourceSize);
     const sourceRect={x:0,y:0,...output.sourceSize};
-    const sourcePlan:LayoutPlan={outputSize:sourceSize,clipRect:sourceRect,drawRect:sourceRect,contentRect:sourceRect,scaleX:1,scaleY:1,unit:'px',background:null};
+    const sourcePlan:LayoutPlan={outputSize:sourceSize,cropRect:sourceRect,clipRect:sourceRect,drawRect:sourceRect,contentRect:sourceRect,scaleX:1,scaleY:1,unit:'px',background:null};
     const image=new view.Image();image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(compose(output,sourcePlan,doc));
-    await image.decode();context.checkpoint();
     const source=doc.createElement('canvas');let canvas:HTMLCanvasElement|undefined;
     try{
+     await image.decode();context.checkpoint();
      source.width=sourceSize.width;source.height=sourceSize.height;
      const sourceContext=source.getContext('2d');if(!sourceContext)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');
      sourceContext.drawImage(image,0,0);context.checkpoint();
@@ -147,16 +199,16 @@ export function createSvgRenderer(doc:Document):SvgRenderer {
      const ctx=canvas.getContext('2d');if(!ctx)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');
      if(plan.background){ctx.fillStyle=plan.background;ctx.fillRect(0,0,canvas.width,canvas.height);}
      ctx.save();ctx.beginPath();ctx.rect(plan.clipRect.x,plan.clipRect.y,plan.clipRect.width,plan.clipRect.height);ctx.clip();
-     ctx.drawImage(source,0,0,output.sourceSize.width,output.sourceSize.height,plan.drawRect.x,plan.drawRect.y,plan.drawRect.width,plan.drawRect.height);ctx.restore();
-     context.checkpoint();return canvas;
+     ctx.drawImage(source,plan.cropRect.x,plan.cropRect.y,plan.cropRect.width,plan.cropRect.height,plan.drawRect.x,plan.drawRect.y,plan.drawRect.width,plan.drawRect.height);ctx.restore();
+     if(watermark)await paintWatermark(canvas,watermark,plan,doc,context);context.checkpoint();return canvas;
     }catch(error){if(canvas){canvas.width=0;canvas.height=0;}throw error;}
-    finally{source.width=0;source.height=0;}
+    finally{source.width=0;source.height=0;image.onload=image.onerror=null;image.removeAttribute('src');}
    }
    const image=new view.Image();image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(compose(output,plan,doc));
-   await image.decode();context.checkpoint();
-   const canvas=doc.createElement('canvas');canvas.width=plan.outputSize.width;canvas.height=plan.outputSize.height;
-   try{const ctx=canvas.getContext('2d');if(!ctx)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');ctx.drawImage(image,0,0);context.checkpoint();return canvas;}
-   catch(error){canvas.width=0;canvas.height=0;throw error;}
+   let canvas:HTMLCanvasElement|undefined;
+   try{await image.decode();context.checkpoint();canvas=doc.createElement('canvas');canvas.width=plan.outputSize.width;canvas.height=plan.outputSize.height;const ctx=canvas.getContext('2d');if(!ctx)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');ctx.drawImage(image,0,0);if(watermark)await paintWatermark(canvas,watermark,plan,doc,context);context.checkpoint();return canvas;}
+   catch(error){if(canvas){canvas.width=0;canvas.height=0;}throw error;}
+   finally{image.onload=image.onerror=null;image.removeAttribute('src');}
   },
  };
 }

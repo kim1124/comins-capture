@@ -1,9 +1,10 @@
-import {collectScrollbarCss} from '../engine/scrollbar-css.js';
+import {classPrefix,collectScrollbarCss,engineClass,renamedClass} from '../engine/scrollbar-css.js';
 import type {DomInspection,DomNode} from './inspect.js';
 import type {ResolvedResources} from '../resources/resolve.js';
 import type {ManagedOperation} from '../lifecycle/operation.js';
 import {CaptureError} from '../errors.js';
 import {mapCssUrls} from '../resources/css.js';
+import {resourceMime} from '../resources/mime.js';
 import {createExtensionSession,type ExtensionSession} from '../engine/snapdom-extension.js';
 export interface PreparedDom {
   root:HTMLElement;session:ExtensionSession;urls:Map<string,string>;allowed:Set<string>;fonts:readonly string[];
@@ -17,11 +18,11 @@ export async function prepareDom(inspection:DomInspection,resources:ResolvedReso
   for(const n of inspection.nodes)nodes.set(n.element,n);
   let bytes=0;
   for(const entry of inspection.resources){
-    op.checkpoint();const blob=resources.get(entry.resourceRef);bytes+=blob.size;
+    op.checkpoint();const blob=resources.get(entry.resourceRef);bytes+=blob.size*(entry.references??1);
     if(!blob.size||blob.size>16_000_000||bytes>64_000_000)throw new CaptureError('OUTPUT_LIMIT','prepare');
-    if(entry.kind==='image'&&!['image/png','image/jpeg','image/webp'].includes(blob.type))throw new CaptureError('RESOURCE_UNVERIFIABLE','prepare');
-    if(entry.kind==='font'&&!['font/woff2','font/woff','font/ttf','font/otf','application/font-woff'].includes(blob.type))throw new CaptureError('RESOURCE_UNVERIFIABLE','prepare');
-    const uri=await dataUrl(blob,doc);op.checkpoint();
+    const mime=resourceMime(entry.kind,blob.type,new Uint8Array(await blob.slice(0,64).arrayBuffer()));op.checkpoint();
+    if(!mime)throw new CaptureError('RESOURCE_UNVERIFIABLE','prepare');
+    const uri=await dataUrl(blob.type===mime?blob:blob.slice(0,blob.size,mime),doc);op.checkpoint();
     if(entry.kind==='image'){
       const image=new view.Image();image.src=uri;await image.decode();op.checkpoint();
       if(!image.naturalWidth||image.naturalWidth>8192||image.naturalHeight>8192||image.naturalWidth*image.naturalHeight>32_000_000)throw new CaptureError('OUTPUT_LIMIT','prepare');
@@ -39,16 +40,30 @@ export async function prepareDom(inspection:DomInspection,resources:ResolvedReso
     await face.load();op.checkpoint();
     // CSSOM serializes descriptors; no string concatenation of consumer CSS.
     const sheet=new view.CSSStyleSheet();sheet.replaceSync('@font-face{}');const rule=sheet.cssRules[0] as CSSFontFaceRule;
-    for(const [key,value] of Object.entries({'font-family':f.family,'font-style':f.style,'font-weight':f.weight,'font-stretch':f.stretch,'unicode-range':f.range,src}))if(value)rule.style.setProperty(key,value);
+    for(const [key,value] of Object.entries({'font-family':f.family,'font-style':f.style,'font-weight':f.weight,'font-stretch':f.stretch,'unicode-range':f.range,...f.metrics,src}))if(value)rule.style.setProperty(key,value);
     fonts.push(rule.cssText);
   }
+  // Excluded content is absent from the output, so its scrollbar rules are too. A
+  // kept rule that still names an excluded id or class fails instead of leaking it.
+  // Renamed engine-namespace classes must not merge with a source class of the new name.
+  const sourceClasses=new Set(inspection.nodes.flatMap(node=>Array.from(node.element.classList)));
+  const prefix=classPrefix(sourceClasses);
+  const hidden=new Set(inspection.concealed),shown=inspection.nodes.map(node=>node.element).filter(element=>!hidden.has(element));
+  const names=(list:Iterable<Element>)=>Array.from(list).flatMap(element=>[...(element.id?['#'+element.id]:[]),...Array.from(element.classList,name=>'.'+name)]);
+  const shownNames=new Set(hidden.size?names(shown):[]);
+  const privateNames=hidden.size?new Set(names(hidden).filter(name=>!shownNames.has(name))):undefined;
   const session=createExtensionSession({scrollbarCss(source){
     if(source!==inspection.root)throw new CaptureError('ENGINE_FAILED','capture');
-    return collectScrollbarCss(source,inspection.nodes.map(node=>node.element),()=>op.checkpoint());
+    return collectScrollbarCss(source,shown,()=>op.checkpoint(),privateNames,prefix);
   },images:[...urls].filter(([,data])=>data.startsWith('data:image/')).map(([url,dataUrl])=>({url,dataUrl})),cloneShallow(source){
     if(source.nodeType!==1)throw new CaptureError('UNSUPPORTED_CONTENT','capture');
     const original=source as HTMLElement,clone=doc.createElement(original.localName);
     for(const attr of original.attributes)if(['id','class','title','lang','dir','colspan','rowspan','scope','span','start','reversed','type','alt','width','height'].includes(attr.name))clone.setAttribute(attr.name,attr.value);
+    // The engine keeps an empty shell for display:none; an excluded one must not carry attributes.
+    if(hidden.has(original)&&original.ownerDocument.defaultView?.getComputedStyle(original).display==='none')for(const name of clone.getAttributeNames())clone.removeAttribute(name);
+    if(original.localName==='li'&&/^\s*[+-]?\d/.test(original.getAttribute('value')??''))clone.setAttribute('value',String((original as HTMLLIElement).value));
+    // The engine generates .c<number> rules; a source class of that form would match them.
+    for(const name of Array.from(clone.classList))if(engineClass.test(name))clone.classList.replace(name,renamedClass(name,prefix));
     const node=nodes.get(original);if(node)clone.setAttribute('data-comins-node',node.ref);
     if(node?.image){const data=urls.get(node.image);if(!data)throw new CaptureError('RESOURCE_UNVERIFIABLE','capture');clone.setAttribute('src',data);}
     return clone;

@@ -2,7 +2,7 @@
 
 [한국어](../ko/09-public-api.md) · [Documentation index](../README.md)
 
-Import only from `comins-capture`. Runtime exports are exactly capture,
+This describes the public API of 0.0.3. The `exclude`, `crop` and `watermark` options are available from 0.0.3. Import only from `comins-capture`. Runtime exports are exactly capture,
 CaptureError and paperSize. Internal modules and engine types are not public.
 
 ## capture(target, options?)
@@ -15,6 +15,7 @@ capture(target: HTMLElement, options?: CaptureOptions): Promise<CaptureSnapshot>
 | --- | --- | --- |
 | signal | None | AbortSignal; cancellation returns ABORTED |
 | timeoutMs | 30000 | Positive number, at most 2147483647 ms |
+| exclude | Omitted | `readonly string[]`; at most 32 selectors of 512 characters each; [restricted independent blocks](05-resources.md) |
 | ready | None | `async ({signal}) => {}`; await application readiness |
 | resources.network | deny | deny, same-origin, or `{origins:['https://assets.example.com']}` |
 | resources.credentials | omit | omit or same-origin |
@@ -41,12 +42,12 @@ snapshot drops its SVG, renderer and cleanup references even if the consumer
 retains the disposed snapshot. Previously returned outputs and metadata remain valid.
 
 CaptureOutput is `{value, meta}`. Output meta adds width/height/unit, MIME and
-contentRect. Methods accept signal/timeoutMs and execute sequentially per
+contentRect, plus cropRect only for explicit crop (source CSS px) and watermarkRect only for a composed mark (output units). Methods accept signal/timeoutMs and execute sequentially per
 snapshot. BUSY rejects overlap; DISPOSED rejects use after release. The caller
 owns returned Canvases and application-created Blob URLs.
 
-Sizing, fit, alignment, background and format-specific quality are defined in
-[output options](04-output-options.md). There are no crop, tile or partial APIs.
+Per-output crop, text/image watermark, sizing, fit, alignment, background and format-specific quality are defined in
+[output options](04-output-options.md). There are no tile, partial or capture-level crop APIs.
 
 ## paperSize(name, options?)
 
@@ -67,10 +68,14 @@ paperSize('B4', {standard:'JIS', ppi:254}); // {width:2570, height:3640}
 
 ## CaptureError and types
 
-CaptureError exposes code and prepare/capture/output stage. The complete code
+CaptureError exposes code, prepare/capture/output stage, and a read-only
+diagnostics array with the same information. The complete code
 list and actions are in [lifecycle and errors](06-lifecycle-errors.md).
 
 Public types: CaptureTarget, CaptureOptions, CaptureSnapshot, SnapshotMeta,
 OutputMeta, CaptureOutput, RasterOptions, SvgOptions, BlobOptions, RasterSize,
-SvgSize, Margins, ResourceOptions, ResourceKind, Size, Rect, PaperName,
+SvgSize, Margins, ResourceOptions, ResourceKind, Size, Rect, CropOptions,
+WatermarkPosition, WatermarkOptions, PaperName,
 PaperOptions, NetworkPolicy, Diagnostic, CaptureErrorCode and CaptureStage.
+
+SVG crop is unsupported. Both toSvg and SVG Blob reject supplied crop with INVALID_OPTIONS/output. The Playground disables crop settings for SVG.

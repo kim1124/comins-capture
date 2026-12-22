@@ -34,16 +34,16 @@ and cancels output; it does not revoke application-created Blob URLs.
 | Code | Check or action |
 | --- | --- |
 | INVALID_TARGET | Connected positive-size HTMLElement in the current document |
-| INVALID_OPTIONS | Supported keys, units, sizes and format-specific options |
-| UNSUPPORTED_ENVIRONMENT | Run capture in a browser after rendering |
+| INVALID_OPTIONS | Supported keys, units, sizes and format-specific options; SVG rejects crop |
+| UNSUPPORTED_ENVIRONMENT | Run capture in a browser after rendering; the target document has no window during SVG output, or a browser feature needed for a watermark is missing. Raster rendering reports a missing window or 2D canvas as ENGINE_FAILED, and calls without a target element report INVALID_TARGET |
 | UNSUPPORTED_CONTENT | Use the supported static input subset |
 | NETWORK_DISABLED | Resolve trusted bytes or explicitly allow their origin |
-| RESOURCE_FAILED | Check loading, decode, CORS/CSP, resolver and signal handling |
-| RESOURCE_UNVERIFIABLE | Make declarations and resource bytes verifiable |
+| RESOURCE_FAILED | Check source image loading, requests, CORS/CSP, resolver, ready and signal handling, and watermark image decoding |
+| RESOURCE_UNVERIFIABLE | Make declarations and resource bytes verifiable; includes a type that does not match the bytes, and image decode or font load failures during preparation |
 | SOURCE_CHANGED | Stabilize the target's DOM, computed styles and geometry |
 | OUTPUT_LIMIT | Reduce requested dimensions or input size |
 | FORMAT_UNSUPPORTED | Select a supported native encoder; no automatic fallback |
-| OUTPUT_MISMATCH | Treat inconsistent size/MIME/decode as a failure |
+| OUTPUT_MISMATCH | Treat inconsistent source/canvas size, or SVG structure during SVG output, as a failure; raster output reports an SVG structure mismatch as ENGINE_FAILED |
 | ABORTED | Handle caller cancellation |
 | TIMEOUT | Investigate slow preparation/resources/output before increasing timeout |
 | BUSY | Await the previous operation, including cancellation-ignoring work |

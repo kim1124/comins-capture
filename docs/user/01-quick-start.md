@@ -2,10 +2,11 @@
 
 [한국어](../ko/01-quick-start.md) · [Documentation index](../README.md)
 
-Install the exact 0.0.2 version from the public registry.
+For the registry release, install the exact version once npm lists it.
+Before that, use the package artifact supplied by the maintainer.
 
 ```sh
-npm install --ignore-scripts comins-capture@0.0.2
+npm install --ignore-scripts comins-capture@0.0.3
 ```
 
 Use Node.js 24 or later and ESM. A browser bundler must resolve the package

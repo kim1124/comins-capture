@@ -2,9 +2,45 @@
 
 [한국어](../ko/08-browser-support.md) · [Documentation index](../README.md)
 
-## Current published version 0.0.2
+## Version 0.0.3
 
-Version 0.0.2 was published to npm on 2026-10-24 and is the latest public version.
+Version 0.0.3 adds raster crop, watermarks and restricted block exclusion, and
+fixes failed captures and wrong output in 0.0.2. The results below are for the
+final source on 2026-12-22. They do not establish support for every browser or
+stylesheet.
+
+| Environment | Result |
+| --- | --- |
+| Native Safari 27.3 (macOS 27.3, DPR 2) | 11 regression suites, 15 resource checks and 7 automatic visual checks passed |
+| Playwright WebKit 27.2 (DPR 1 and 2) | 11 regression suites passed; not a substitute for native Safari |
+| Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 11 suites passed |
+
+- The same integer-crop comparison also failed in Chromium 160 on 2026-12-20,
+  differing in 9 channels by at most 4. The cause is unknown.
+- Human comparison of source and output, and installed Chrome checks, were not
+  performed on the final source.
+- General SVG shrinking fidelity and WebKit shadow/clip defects when externally
+  enlarging a whole SVG remain unresolved.
+- Edge, Firefox, physical mobile devices, low-end systems and long-duration
+  heap/native/GPU memory are unverified.
+
+In Safari 27.2, the first raster export could omit a CSS background image.
+Version 0.0.3 adds helper images that reference the same backgrounds to the raster
+copy and requests synchronous decoding. The 12 first-image
+checks included in the 11 suites passed in Safari 27.3.
+
+Scrollbar styles are taken from top-level rules and from `@media` and
+`@import` rules that currently apply, and are serialized without the condition. Escaped selectors are also checked for relevance.
+
+Large backgrounds can increase export time. In one comparison on 2026-12-15 with a
+single 16,000,000-byte PNG, the data URI of the temporary raster SVG grew from about 21.35 million to
+42.68 million characters. Export time rose from 367 ms to 661 ms in Chrome and
+from 277 ms to 488 ms in WebKit. Each timing is a single observation for that input. The temporary SVG is separate
+from the 32,000,000-character limit on the capture-stage SVG.
+
+## Version 0.0.2
+
+Version 0.0.2 was published to npm on 2026-10-24.
 Its API is unchanged from 0.0.1. Publication does not establish support for every
 browser or stylesheet.
 
@@ -29,7 +65,7 @@ not the current publication state.
 
 ## Final CSS-boundary candidate, 2026-10-23 — bounded evidence
 
-The latest unpublished local 0.0.2 candidate excludes vendor scrollbar-family
+The 0.0.2 candidate at that time excludes vendor scrollbar-family
 rules only when they are definitely unrelated to the inspected source nodes in
 their original ancestor context. Related, mixed and unknown rules retain their
 original text. Relevant `var()`, unknown CSS and unsupported media serialization

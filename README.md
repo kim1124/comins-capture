@@ -12,11 +12,11 @@ scale, custom size, or ISO/JIS paper size. WebP requires native encoder support.
 [English docs](docs/README.md) · [한국어 가이드](docs/ko/01-quick-start.md)
 · [Capture website](https://comins-website.vercel.app/ko/capture/)
 
-**0.0.2 — static HTML and single-output capture.**
+**0.0.3 — static HTML, single output, raster crop and watermarks.**
 
-Version 0.0.2 was published to npm on 2026-10-24 with the same API as 0.0.1.
-It fixes image, paper-clipping and raster-downscale output and adds a bounded
-correction for shrinking SVG text. General SVG text fidelity and existing WebKit
+Version 0.0.3 adds raster cropping, per-output text or image watermarks and
+restricted block exclusion, and fixes captures that failed or drew the wrong
+image without an error. General SVG text fidelity and existing WebKit
 external-enlargement clip defects remain unresolved. Read the
 [current contracts](docs/user/09-public-api.md) and
 [verification limits](docs/user/08-browser-support.md).
@@ -35,19 +35,22 @@ for its fixture, runtime and evidence limits.
 | Scale and custom size | Compare CSS 1×, 2×, captured device DPR and custom 800×600 output. |
 | ISO/JIS paper | Select A3/A4/A5/B3/B4/B5, orientation and margins. Raster defaults to 300 PPI; SVG uses mm. |
 | Layout and background | Compare contain, cover, stretch and backgrounds. APIs also expose alignment and encoder quality. |
+| Crop and watermark | Crop raster output in source CSS pixels and add one text or image watermark per output. SVG rejects cropping. |
+| Block exclusion | Replace matching independent blocks with empty boxes of the same size. |
 | Snapshot reuse | Export several formats from one validated SVG without recapturing the source. |
 | Resources and lifecycle | Use default-deny resources, explicit origins or a Blob resolver, cancellation, timeout and disposal. |
 
-The target is ordinary static HTML. Crop, tiles, partial output, full-page capture,
-Shadow DOM, form/scroll state and PDF are outside 0.0.2. See
+The target is ordinary static HTML. Tiles, partial output, full-page capture,
+Shadow DOM, form/scroll state and PDF are outside 0.0.3. See
 [input and resources](docs/user/05-resources.md).
 
 ## Installation
 
-For the registry release, install the exact version in the consuming application:
+For the registry release, install the exact version once npm lists it.
+Before that, use the package artifact supplied by the maintainer.
 
 ```sh
-npm install --ignore-scripts comins-capture@0.0.2
+npm install --ignore-scripts comins-capture@0.0.3
 ```
 
 Use Node.js 24 or later and ESM. A browser bundler or application-owned import
@@ -80,6 +83,11 @@ try {
 they create. Images and web fonts may require a resolver or explicit origin
 policy. The [complete quick start](docs/user/01-quick-start.md) includes HTML,
 download handling and cleanup.
+
+Version 0.0.3 skips inactive font rules and font ranges that cannot
+match the captured text. It keeps ranges containing U+0020, which affects line
+height. Check [font selection](docs/user/05-resources.md)
+before relying on a particular number of resolver calls.
 
 ## Choose a framework
 
@@ -148,9 +156,12 @@ See [browser evidence and limits](docs/user/08-browser-support.md).
 
 ## Browser support and limits
 
-Current 0.0.2 browser evidence is summarized in
-[the support guide](docs/user/08-browser-support.md). The following October 21–23
-results and pending conditions are historical; 0.0.2 was subsequently published.
+Version 0.0.3 passed 11 authored regression suites in Playwright WebKit 27.2 at
+DPR 1 and 2 and in native Safari 27.3 at DPR 2. Playwright Chromium 156 at DPR 1
+and 2 passed the same suites except one exact-pixel comparison of an integer crop. See
+[the support guide](docs/user/08-browser-support.md) for the scope and open items.
+The following October 21–23 results and pending conditions are historical and
+describe 0.0.2 before its publication.
 
 The October 23 bounded SVG fix passed final type/build, 66 unit and 6 consumer
 tests, licenses/docs, 46 distinct research tests and 27 Chrome/WebKit suites.

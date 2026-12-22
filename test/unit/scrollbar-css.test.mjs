@@ -7,7 +7,8 @@ test('selector lists split only at top level; uncertain syntax remains unknown',
  assert.deepEqual(scrollbarHosts('.a::-webkit-scrollbar, [data-x="a,b"]::-webkit-scrollbar-corner'),['.a','[data-x="a,b"]']);
  assert.deepEqual(scrollbarHosts('.a ::-webkit-scrollbar'),['.a *']);
  assert.deepEqual(scrollbarHosts('::-webkit-scrollbar'),['*']);
- for(const selector of ['.a::-webkit-scrollbar:unknown',':is(.a,.b)::-webkit-scrollbar','.a:hover::-webkit-scrollbar','.a::before, .b::-webkit-scrollbar','[x="a,b"::-webkit-scrollbar','.a/* comment, */::-webkit-scrollbar','.a\\,b::-webkit-scrollbar',':is(::-webkit-scrollbar)'])assert.equal(scrollbarHosts(selector),undefined,selector);
+ for(const host of ['.a\\,b','.\\[\\&\\:\\:-webkit-scrollbar\\]\\:w-2','.\\31 a','.\\31 ','.a\\>'])assert.deepEqual(scrollbarHosts(host+'::-webkit-scrollbar'),[host]);
+ for(const selector of ['.a::-webkit-scrollbar:unknown',':is(.a,.b)::-webkit-scrollbar','.a:hover::-webkit-scrollbar','.a::before, .b::-webkit-scrollbar','[x="a,b"::-webkit-scrollbar','.a/* comment, */::-webkit-scrollbar','.a\\::-webkit-scrollbar',':is(::-webkit-scrollbar)'])assert.equal(scrollbarHosts(selector),undefined,selector);
 });
 test('unrelated CSS is removed; mixed, unknown and throwing matches preserve entire rule',()=>{
  assert.equal(collect([style('.else::-webkit-scrollbar-corner','unsafe')]),'');
@@ -23,9 +24,12 @@ test('original ancestor context, all included nodes, original CSS and document-l
  assert.equal(collect([rule],[]),'');
  assert.equal(collect([rule],[node]),rule.cssText);
 });
-test('import recursion, media wrappers, global dedup and inaccessible sheets retain upstream semantics',()=>{
+test('import recursion, active media, global dedup and inaccessible sheets retain upstream semantics',()=>{
  const target=style('.target::-webkit-scrollbar','literal'),sheet={cssRules:[target]};
- assert.equal(collect([{type:3,styleSheet:sheet},{type:4,conditionText:'not all',cssRules:[target,style('.target::-webkit-scrollbar-thumb','thumb')]}]),'literal@media not all{thumb}');
+ assert.equal(collect([{type:3,styleSheet:sheet},{type:4,conditionText:'all',cssRules:[target,style('.target::-webkit-scrollbar-thumb','thumb')]}]),'literalthumb');
+ const view={matchMedia:query=>({matches:query==='all'})},media=(conditionText,css)=>({type:4,conditionText,cssRules:[style('.target::-webkit-scrollbar',css)]});
+ const document={defaultView:view,styleSheets:[{cssRules:[media('all','active'),media('not all','inactive'),{type:3,media:{mediaText:'not all'},styleSheet:{cssRules:[style('.target::-webkit-scrollbar','import')]}}]},{disabled:true,cssRules:[style('.target::-webkit-scrollbar','disabled')]},{media:{mediaText:'not all'},cssRules:[style('.target::-webkit-scrollbar','sheet')]}]};
+ assert.equal(collectScrollbarCss({ownerDocument:document},[{matches:()=>true}],()=>{}),'active');
  const blocked={get cssRules(){throw Error('cross-origin');}};
  assert.equal(collectScrollbarCss({ownerDocument:{styleSheets:[blocked,sheet]}},[{matches:()=>true}],()=>{}),'literal');
 });
@@ -60,4 +64,35 @@ test('only bounded hover/active suffix tokens broaden host relevance; related st
  assert.equal(collect([style('.target::-webkit-scrollbar-thumb:hover',css)]),css);
  assert.equal(collect([style('.else::-webkit-scrollbar-thumb:hover,.target::-webkit-scrollbar-thumb:active',css)]),css);
  assert.equal(collect([style('.else::-webkit-scrollbar-thumb:hover,.unknown::-webkit-scrollbar-thumb:unknown',css)]),css);
+});
+
+test('a retained rule naming excluded content rejects, including escaped names',()=>{
+ const run=(selector,names)=>collectScrollbarCss({ownerDocument:{styleSheets:[{cssRules:[style(selector)]}]}},[{matches:s=>s!=='.secret'&&!s.includes('hidden')}],()=>{},new Set(names));
+ for(const [selector,name] of [[':is(.a,#secret)::-webkit-scrollbar','#secret'],['.secret~.a::-webkit-scrollbar','.secret'],[':is(.a,[id="x"])::-webkit-scrollbar','#x'],['[id="x"]+.a::-webkit-scrollbar','#x'],['.w\\:1:hover::-webkit-scrollbar','.w:1'],['#\\31 a:hover::-webkit-scrollbar','#1a']])assert.throws(()=>run(selector,[name]),{code:'UNSUPPORTED_CONTENT'},selector);
+ assert.equal(run('.secret-two::-webkit-scrollbar',['.secret','#secret-two']),'.secret-two::-webkit-scrollbar{background:red}');
+ for(const other of ['.secret','[id="hidden"]','#hidden'])assert.equal(run(`.a::-webkit-scrollbar, ${other}::-webkit-scrollbar`,['.secret','#hidden']),'.a::-webkit-scrollbar{background:red}');
+});
+
+test('source classes in the engine namespace are renamed only as class tokens',()=>{
+ const run=selector=>collect([style(selector)],[{matches:()=>true}]);
+ assert.equal(run('.c7 .s.c12::-webkit-scrollbar'),'.comins-source-c7 .s.comins-source-c12::-webkit-scrollbar{background:red}');
+ for(const selector of ['.c7x::-webkit-scrollbar','.c7-a::-webkit-scrollbar','[data-x=".c7"]::-webkit-scrollbar','.a\\.c7::-webkit-scrollbar'])assert.equal(run(selector),selector+'{background:red}');
+});
+
+test('nested rules and class attribute selectors that could escape checks reject',()=>{
+ const nested={type:1,selectorText:'.a::-webkit-scrollbar',cssText:'.a::-webkit-scrollbar { width: 8px; & #secret { color: red; } }',style:{},cssRules:[{type:1}]};
+ const doc=rules=>({ownerDocument:{styleSheets:[{cssRules:rules}]}});
+ assert.throws(()=>collectScrollbarCss(doc([nested]),[{matches:()=>true,classList:[]}],()=>{},new Set(['#secret'])),{code:'UNSUPPORTED_CONTENT'});
+ assert.equal(collectScrollbarCss(doc([nested]),[{matches:()=>true,classList:[]}],()=>{}),nested.cssText);
+ const attr=style('[class~="c77"]::-webkit-scrollbar');
+ assert.throws(()=>collectScrollbarCss(doc([attr]),[{matches:()=>true,classList:['c77'],parentElement:null}],()=>{}),{code:'UNSUPPORTED_CONTENT'});
+ assert.equal(collectScrollbarCss(doc([attr]),[{matches:()=>false,classList:['c77'],parentElement:null},{matches:()=>true,classList:['x'],parentElement:null}],()=>{}),'[class~="c77"]::-webkit-scrollbar{background:red}');
+ assert.equal(collectScrollbarCss(doc([attr]),[{matches:()=>true,classList:['x77']}],()=>{}),'[class~="c77"]::-webkit-scrollbar{background:red}');
+});
+
+test('the rename prefix avoids every source class that starts with it',async()=>{
+ const {classPrefix}=await import('../../dist/engine/scrollbar-css.js');
+ assert.equal(classPrefix(['a','c77']),'comins-source-');
+ assert.equal(classPrefix(['c77','comins-source-c77']),'comins-source2-');
+ assert.equal(classPrefix(['comins-source-x','comins-source2-y']),'comins-source3-');
 });
