@@ -1,5 +1,5 @@
 // Import-safe foundation. No DOM access or engine import at module evaluation.
-export type { Size, Rect, PaperName, PaperOptions, NetworkPolicy, Diagnostic } from './types.js';
+export type { Size, Rect, CropOptions, WatermarkPosition, WatermarkOptions, PaperName, PaperOptions, NetworkPolicy, Diagnostic } from './types.js';
 export { paperSize } from './geometry/paper.js';
 export {capture} from './capture.js';
 export type {CaptureTarget,CaptureOptions,CaptureSnapshot} from './capture.js';

@@ -187,8 +187,8 @@ test('flow guard comparison budget only disables optional metadata and still cap
 });
 
 test('verified text must match exactly one identified leaf and original text, including nonempty structure',()=>{
- const run={ref:'n7',text:'unchanged',width:90.5,height:16,styles:[['font-size','12px']]},node={ref:'n7',textRun:run},leaf={childNodes:[{nodeType:3}],firstChild:{nodeType:3},textContent:'unchanged'};
- const inspection={nodes:[node]},parsed={querySelectorAll(selector){assert.equal(selector,'[data-comins-node="n7"]');return [leaf];}};
+ const run={ref:'n7',text:'unchanged',width:90.5,height:16,styles:[['font-size','12px']]},node={ref:'n7',textRun:run},leaf={getAttribute:()=>run.ref,childNodes:[{nodeType:3}],firstChild:{nodeType:3},textContent:'unchanged'};
+ const inspection={nodes:[node]},parsed={querySelectorAll(selector){assert.equal(selector,'[data-comins-node]');return [leaf];}};
  assert.deepEqual(verifiedDomText(inspection,parsed,new Map()),[run]);
  for(const matches of [[],[leaf,leaf],[{...leaf,textContent:'changed'}],[{...leaf,childNodes:[{},{}]}],[{...leaf,firstChild:{nodeType:1}}]])assert.throws(()=>verifiedDomText(inspection,{querySelectorAll:()=>matches},new Map()),{code:'RESOURCE_UNVERIFIABLE',stage:'capture'});
 });

@@ -3,7 +3,7 @@ import {lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/
 import {dirname, isAbsolute, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const NAME='comins-capture',VERSION='0.0.2';
+const NAME='comins-capture',VERSION='0.0.3';
 const REF='refs/heads/main',REPO='kim1124/comins-capture';
 const ARTIFACT=`./package-artifact/${NAME}-${VERSION}.tgz`;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

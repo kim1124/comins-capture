@@ -2,10 +2,11 @@
 
 [한국어](../ko/01-quick-start.md) · [Documentation index](../README.md)
 
-Install the exact 0.0.2 version from the public registry.
+For the registry release, install the exact version once npm lists it.
+Before that, use the package artifact supplied by the maintainer.
 
 ```sh
-npm install --ignore-scripts comins-capture@0.0.2
+npm install --ignore-scripts comins-capture@0.0.3
 ```
 
 Use Node.js 24 or later and ESM. A browser bundler must resolve the package
@@ -82,7 +83,7 @@ npm run verify
 npm run dev
 ```
 
-Open <http://127.0.0.1:6004>. Use `CAPTURE_PORT=6014 npm run dev` for another
+Open `http://127.0.0.1:6004/`. Use `CAPTURE_PORT=6014 npm run dev` for another
 port. The server has no HMR; rebuild and refresh after source changes.
 See [output options](04-output-options.md), [resources](05-resources.md), and
 [current browser evidence](08-browser-support.md) before integrating.

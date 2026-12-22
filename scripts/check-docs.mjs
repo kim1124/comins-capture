@@ -6,8 +6,12 @@ import {referenceDocs, root, topics} from './reference-docs.mjs';
 
 const read = path => readFile(resolve(root, path), 'utf8');
 const pairs = await referenceDocs();
+const {files}=JSON.parse(await read('package.json'));
+for(const entry of ['README.md','CHANGELOG.md','docs/README.md','docs/guide','docs/user','docs/ko','docs/assets']){
+  assert.ok(files.includes(entry),`Missing npm documentation entry: ${entry}`);
+}
 const directories = ['docs/guide','docs/user','docs/ko','docs/development','docs/assets'];
-const paths = ['README.md','CONTRIBUTING.md','docs/README.md','docs/HANDOFF.md','docs/release-readiness.md'];
+const paths = ['README.md','CHANGELOG.md','CONTRIBUTING.md','docs/README.md','docs/HANDOFF.md','docs/release-readiness.md'];
 for (const directory of directories) {
   for (const name of await readdir(resolve(root,directory))) if (name.endsWith('.md')) paths.push(`${directory}/${name}`);
 }
@@ -21,7 +25,7 @@ function anchors(text) {
   }
   return found;
 }
-const isPackaged = path => path === 'README.md' || path === 'docs/README.md' || /^docs\/(guide|user|ko|assets)\//.test(path);
+const isPackaged = path => path === 'README.md' || path === 'CHANGELOG.md' || path === 'docs/README.md' || /^docs\/(guide|user|ko|assets)\//.test(path);
 let links = 0, fragments = 0, syntaxExamples = 0, typedExamples = 0;
 const ts = await import('typescript');
 for (const path of paths) {

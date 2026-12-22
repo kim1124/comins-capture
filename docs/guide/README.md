@@ -2,7 +2,7 @@
 
 [Comins 웹사이트](https://comins-website.vercel.app/ko/) · [Capture 소개](https://comins-website.vercel.app/ko/capture/) · [시작하기](getting-started.md) · [API](api.md)
 
-2026-10-24 npm에 게시한 0.0.2의 정적 HTML·단일 출력 계약입니다. 공개 API는 0.0.1과 같습니다.
+0.0.3의 정적 HTML·단일 출력 계약입니다. 0.0.2 API에 래스터 crop, 워터마크와 제한된 요소 제외를 더했습니다.
 
 1. [개발 시작](getting-started.md): 로컬 실행과 사용 순서
 2. [Playground](playground.md): 단일 출력·용지·저장·취소

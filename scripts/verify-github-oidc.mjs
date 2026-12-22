@@ -50,7 +50,7 @@ export async function run({env=process.env,packageJson,jose,fetch=globalThis.fet
   const report=initial();let token,payload;
   try{
     packageJson??=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
-    if(env.REQUESTED_VERSION!=='0.0.2'||env.GITHUB_ACTIONS!=='true'||env.GITHUB_REPOSITORY!==REPO||env.GITHUB_REF!==REF||env.GITHUB_WORKFLOW_REF!==fields.workflow_ref||packageJson.name!=='comins-capture'||packageJson.version!=='0.0.2'||!env.ACTIONS_ID_TOKEN_REQUEST_URL||!env.ACTIONS_ID_TOKEN_REQUEST_TOKEN||!Number.isInteger(timeoutMs)||timeoutMs<=0||timeoutMs>10_000)return finish();
+    if(env.REQUESTED_VERSION!=='0.0.3'||env.GITHUB_ACTIONS!=='true'||env.GITHUB_REPOSITORY!==REPO||env.GITHUB_REF!==REF||env.GITHUB_WORKFLOW_REF!==fields.workflow_ref||packageJson.name!=='comins-capture'||packageJson.version!=='0.0.3'||!env.ACTIONS_ID_TOKEN_REQUEST_URL||!env.ACTIONS_ID_TOKEN_REQUEST_TOKEN||!Number.isInteger(timeoutMs)||timeoutMs<=0||timeoutMs>10_000)return finish();
     let broker;try{broker=new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);}catch{return finish();}
     if(broker.protocol!=='https:'||!broker.hostname.endsWith('.actions.githubusercontent.com')||broker.username||broker.password||broker.port||broker.hash)return finish();
     report.requestAudienceParameterPresent=broker.searchParams.has('audience');

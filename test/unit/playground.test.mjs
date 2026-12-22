@@ -6,7 +6,7 @@ import {CaptureError} from '../../dist/errors.js';
 async function setup({format='png',size='source',fail=false,pending=false}={}){
  const elements=new Map();
  const element=id=>{if(!elements.has(id))elements.set(id,{value:'',checked:false,textContent:'',hidden:true,children:[],addEventListener(){},querySelector(){return {};},removeAttribute(key){delete this[key];},replaceChildren(...children){this.children=children;}});return elements.get(id);};
- for(const [id,value] of Object.entries({format,size,width:'800',height:'600',fit:'contain',background:'transparent',standard:'ISO',ppi:'300',orientation:'portrait',margin:'10'}))element(id).value=value;
+ for(const [id,value] of Object.entries({format,size,width:'800',height:'600',fit:'contain',background:'transparent',standard:'ISO',ppi:'300',orientation:'portrait',margin:'10','watermark-position':'bottom-right','watermark-font-ratio':'0.04','watermark-width-ratio':'0.20'}))element(id).value=value;
  let disposed=0,revoked=0,options,captureOptions,started;
  const entered=new Promise(r=>started=r);
  const sandbox={document:{getElementById:element,querySelectorAll:()=>[],fonts:{ready:Promise.resolve()}},CaptureError,
@@ -31,4 +31,15 @@ test('Playground cancel aborts output, disposes snapshot and restores controls',
  assert.equal(element('capture').disabled,true);element('cancel').onclick();await running;
  assert.equal(state().captureOptions.signal.aborted,true);assert.equal(state().disposed,1);assert.equal(state().revoked,0);
  assert.equal(element('status').textContent,'작업을 취소했습니다.');assert.equal(element('download').hidden,true);assert.equal(element('cancel').disabled,true);assert.equal(element('capture').disabled,false);
+});
+test('Playground passes crop watermark and exclusion together and resets them',async()=>{
+ const {element,state}=await setup();element('crop-enabled').checked=true;element('exclude-toolbar').checked=true;
+ for(const [id,value] of Object.entries({'crop-x':'10.25','crop-y':'20.5','crop-width':'100.5','crop-height':'50.25','watermark-kind':'text','watermark-text':'Preview','watermark-opacity':'0.25'}))element(id).value=value;
+ element('watermark-position').value='center';element('watermark-font-ratio').value='0.08';
+ await element('capture').onclick();
+ assert.equal(state().options.crop.x,10.25);assert.equal(state().options.crop.height,50.25);
+ assert.equal(state().options.watermark.kind,'text');assert.equal(state().options.watermark.text,'Preview');
+ assert.equal(state().options.watermark.position.x,.5);assert.equal(state().options.watermark.position.y,.5);assert.equal(state().options.watermark.fontSizeRatio,.08);
+ assert.equal(state().captureOptions.exclude[0],'.capture-omit');
+ element('reset').onclick();assert.equal(element('crop-enabled').checked,false);assert.equal(element('exclude-toolbar').checked,false);assert.equal(element('watermark-kind').value,'none');
 });

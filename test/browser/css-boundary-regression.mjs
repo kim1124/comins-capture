@@ -14,7 +14,7 @@ const cases=[
  {name:'related-var',css:'.target::-webkit-scrollbar-corner {background:var(--table-panel,red)}',error:'UNSUPPORTED_CONTENT'},
  {name:'mixed-var',css:'.else::-webkit-scrollbar-corner,.target::-webkit-scrollbar-corner {background:var(--table-panel,red)}',error:'UNSUPPORTED_CONTENT'},
  {name:'unknown-following-state',css:'.else::-webkit-scrollbar-thumb:not(:hover) {background:var(--table-panel,red)}',error:'UNSUPPORTED_CONTENT'},
- {name:'related-media',css:'@media all {.target::-webkit-scrollbar-corner {background:red}}',error:'UNSUPPORTED_CONTENT'},
+ {name:'related-media',css:'@media all {.target::-webkit-scrollbar-corner {background:red}}'},
  {name:'unrelated-media',css:'@media all {.else::-webkit-scrollbar-corner {background:var(--table-panel,red)}}'},
  {name:'unrelated-hidden-url',css:'.else::-webkit-scrollbar-corner {background:url("/css-boundary-hidden-probe")}'},
  {name:'pseudo-before-after',css:'.target p::before {content:"BEFORE"}.target p::after {content:"AFTER"}',text:['BEFORE','AFTER']},

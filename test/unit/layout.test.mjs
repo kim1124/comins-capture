@@ -31,3 +31,14 @@ test('invalid, mixed and out-of-bounds geometry never clamps or silently downsca
  assert.throws(()=>planLayout(source,{background:null},'raster',1,'jpeg'),{code:'INVALID_OPTIONS'});
  const large=planLayout(source,{size:{kind:'pixels',width:20000,height:10000}},'raster');assert.equal(large.outputSize.width,20000);
 });
+test('fractional source-local crop controls dimensions without clamping',()=>{
+ const crop={x:10.25,y:20.5,width:100.5,height:50.25};
+ assert.deepEqual(planLayout(source,{crop},'raster').outputSize,{width:101,height:50});
+ assert.deepEqual(planLayout(source,{crop,size:{kind:'scale',value:2}},'raster').outputSize,{width:201,height:101});
+ assert.throws(()=>planLayout(source,{crop},'svg'),{code:'INVALID_OPTIONS'});
+ const raster=planLayout(source,{crop},'raster');assert.deepEqual(raster.cropRect,crop);assert.ok(Object.isFrozen(raster.cropRect));
+ const p=planLayout(source,{crop,size:{kind:'pixels',width:200,height:200}},'raster');assert.deepEqual(p.drawRect,{x:0,y:50,width:200,height:100});assert.equal(p.scaleX,200/100.5);
+ for(const invalid of [null,{...crop,extra:0},{...crop,x:NaN},{...crop,y:Infinity},{...crop,x:-1},{...crop,width:0},{...crop,x:540},{...crop,y:400},{x:0,y:0,width:1}])assert.throws(()=>planLayout(source,{crop:invalid},'raster'),{code:'INVALID_OPTIONS'});
+ assert.deepEqual(planLayout(source,{crop:{x:639.5,y:419.5,width:.5,height:.5}},'raster').outputSize,{width:1,height:1});
+ assert.throws(()=>planLayout(source,{crop:{x:0,y:0,width:.4,height:1}},'raster'),{code:'INVALID_OPTIONS'});
+});

@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {run} from '../../scripts/verify-github-oidc.mjs';
 const ref='refs/heads/main',repo='kim1124/comins-capture';
-const env={REQUESTED_VERSION:'0.0.2',GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:repo,GITHUB_REF:ref,GITHUB_WORKFLOW_REF:`${repo}/.github/workflows/publish.yml@${ref}`,ACTIONS_ID_TOKEN_REQUEST_URL:'https://broker.actions.githubusercontent.com/synthetic',ACTIONS_ID_TOKEN_REQUEST_TOKEN:'synthetic-request-placeholder'};
+const env={REQUESTED_VERSION:'0.0.3',GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:repo,GITHUB_REF:ref,GITHUB_WORKFLOW_REF:`${repo}/.github/workflows/publish.yml@${ref}`,ACTIONS_ID_TOKEN_REQUEST_URL:'https://broker.actions.githubusercontent.com/synthetic',ACTIONS_ID_TOKEN_REQUEST_TOKEN:'synthetic-request-placeholder'};
 const payload={repository:repo,workflow_ref:env.GITHUB_WORKFLOW_REF,ref,environment:'npm',sub:`repo:${repo}:environment:npm`};
 const issuer='https://token.actions.githubusercontent.com',jwks=issuer+'/.well-known/jwks';
 const secret='synthetic-private-placeholder';
@@ -13,7 +13,7 @@ async function execute({claims=payload,error,fetch:fetchOverride,...options}={})
     assert.equal(token,secret);verification.push(opts);assert.deepEqual(opts,{issuer,audience:'npm:registry.npmjs.org',algorithms:['RS256'],requiredClaims:['iss','aud','exp','nbf','iat','sub']});
     await key(jwks,{method:'GET',headers:new Headers(),signal:new AbortController().signal});if(error)throw error;return {payload:claims};}};
   const fetch=fetchOverride??(async(url,opts)=>{calls.push({url,opts});return new Response(JSON.stringify(url===jwks?{keys:[]}: {value:secret}),{status:200});});
-  const code=await run({env,packageJson:{name:'comins-capture',version:'0.0.2'},jose,fetch,write:v=>output.push(v),...options});
+  const code=await run({env,packageJson:{name:'comins-capture',version:'0.0.3'},jose,fetch,write:v=>output.push(v),...options});
   return {code,report:JSON.parse(output.join('')),text:output.join(''),calls,verification};
 }
 test('claims diagnostic verifies only fixed issuer/audience/RS256/JWKS before comparing signed claims',async()=>{
@@ -35,7 +35,7 @@ test('claims diagnostic maps library errors to closed enums without printing tok
   }
 });
 test('claims diagnostic rejects preflight and transport failures without exchange, staging or leaked responses',async()=>{
-  for(const override of [{env:{}},{env:{...env,REQUESTED_VERSION:'0.0.3'}},{env:{...env,GITHUB_REF:'wrong'}},{env:{...env,ACTIONS_ID_TOKEN_REQUEST_URL:'http://invalid.example.test'}},{packageJson:{name:'wrong',version:'0.0.2'}}]){const r=await execute(override);assert.equal(r.code,1);assert.equal(r.calls.length,0);}
+  for(const override of [{env:{}},{env:{...env,REQUESTED_VERSION:'0.0.2'}},{env:{...env,REQUESTED_VERSION:'0.0.4'}},{packageJson:{name:'comins-capture',version:'0.0.2'}},{packageJson:{name:'comins-capture',version:'0.0.4'}},{env:{...env,GITHUB_REF:'wrong'}},{env:{...env,ACTIONS_ID_TOKEN_REQUEST_URL:'http://invalid.example.test'}},{packageJson:{name:'wrong',version:'0.0.3'}}]){const r=await execute(override);assert.equal(r.code,1);assert.equal(r.calls.length,0);}
   for(const fetch of [async()=>new Response(secret,{status:403}),async()=>new Response('{'),async()=>{throw Error(secret);},async()=>new Response('x'.repeat(70000))]){const r=await execute({fetch});assert.equal(r.code,1);assert(!r.text.includes(secret));}
   const timeout=await execute({fetch:async()=>new Promise(()=>{}),timeoutMs:5});assert.equal(timeout.report.reason,'broker_timeout');
 });

@@ -118,7 +118,8 @@ async function handler(req,res,serverOrigin){
    return send(200,`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><script>parent.postMessage({type:'resource-svg-active',run:'${run.id}'},'*');fetch('${assetOrigin}/probe/${run.id}/control-script')</script><rect width="40" height="20" fill="red"/></svg>`,'image/svg+xml');
   }
   let file;
-  if(path==='/css-boundary-regression.html'||path==='/css-boundary-regression.mjs')file=join(root,'test/browser',path.slice(1));
+  if(['/crop-watermark-regression.html','/crop-watermark-regression.mjs','/exclusion-regression.html','/exclusion-regression.mjs'].includes(path))file=join(root,'test/browser',path.slice(1));
+  else if(path==='/css-boundary-regression.html'||path==='/css-boundary-regression.mjs')file=join(root,'test/browser',path.slice(1));
   else if(path==='/'||path==='/runner')file=join(root,'test/browser/resource-acceptance.html');
   else if(path==='/svg-flow-regression.html'||path==='/svg-flow-regression.mjs')file=join(root,'test/browser',path.slice(1));
   else if(path==='/test/browser/engine-boundaries.mjs')file=join(root,'test/browser/engine-boundaries.mjs');

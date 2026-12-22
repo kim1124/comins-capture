@@ -78,15 +78,15 @@ test('dispose during synchronous SVG output rejects the output without throwing'
  }
  assert.equal(f.events.filter(x=>x==='artifact-dispose').length,2);
 });
-test('removed crop and tile surfaces cannot invoke rendering or appear in metadata',async()=>{
+test('deferred tile surfaces cannot invoke rendering; no-feature metadata stays unchanged',async()=>{
  required();const f=fixture();let calls=0;f.renderer.render=async()=>{calls++;return {width:24,height:16};};
  const snapshot=await module.createCapturePipeline(f.stages)(f.source);
  assert.deepEqual(Object.keys(snapshot).sort(),['dispose','meta','toBlob','toCanvas','toSvg']);
  for(const method of ['toCanvas','toSvg','toBlob']){
-  for(const options of [{crop:{x:0,y:0,width:12,height:8}},{tile:{width:12,height:8}},{output:'canvas'}])await assert.rejects(snapshot[method](options),{code:'INVALID_OPTIONS'});
+  for(const options of [{tile:{width:12,height:8}},{output:'canvas'}])await assert.rejects(snapshot[method](options),{code:'INVALID_OPTIONS'});
  }
  assert.equal(calls,0);const result=await snapshot.toCanvas();assert.equal(result.meta.width,24);
- for(const key of ['crop','totalWidth','totalHeight'])assert.equal(key in result.meta,false);
+ for(const key of ['crop','cropRect','watermarkRect','totalWidth','totalHeight'])assert.equal(key in result.meta,false);
  snapshot.dispose();
 });
 

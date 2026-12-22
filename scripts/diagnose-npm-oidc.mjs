@@ -50,7 +50,7 @@ function brokerUrl(value){
 function initialReport(env){
   return {schemaVersion:1,stage:'preflight',reason:'preflight_failed',brokerHttpStatus:null,exchangeHttpStatus:null,tokenSource:'none',brokerAttempted:false,exchangeAttempted:false,
     presence:{overrideToken:present(env.NPM_ID_TOKEN),requestUrl:present(env.ACTIONS_ID_TOKEN_REQUEST_URL),requestToken:present(env.ACTIONS_ID_TOKEN_REQUEST_TOKEN),idToken:false,exchangeToken:false},
-    environmentMatches:{actions:env.GITHUB_ACTIONS==='true',repository:env.GITHUB_REPOSITORY===REPOSITORY,workflow:env.GITHUB_WORKFLOW_REF===WORKFLOW,ref:env.GITHUB_REF===REF,version:env.REQUESTED_VERSION==='0.0.2'}};
+    environmentMatches:{actions:env.GITHUB_ACTIONS==='true',repository:env.GITHUB_REPOSITORY===REPOSITORY,workflow:env.GITHUB_WORKFLOW_REF===WORKFLOW,ref:env.GITHUB_REF===REF,version:env.REQUESTED_VERSION==='0.0.3'}};
 }
 
 /** Read-only token exchange diagnostic. No npm config writes, staging or publication. */
@@ -59,7 +59,7 @@ export async function run({env=process.env,packageJson,fetch=globalThis.fetch,wr
   let idToken,body;
   try{
     packageJson??=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
-    if(!Object.values(report.environmentMatches).every(Boolean)||packageJson.name!=='comins-capture'||packageJson.version!=='0.0.2'||!Number.isFinite(timeoutMs)||timeoutMs<=0||timeoutMs>30_000)return finish();
+    if(!Object.values(report.environmentMatches).every(Boolean)||packageJson.name!=='comins-capture'||packageJson.version!=='0.0.3'||!Number.isFinite(timeoutMs)||timeoutMs<=0||timeoutMs>30_000)return finish();
     // npm 11.17 gives a truthy NPM_ID_TOKEN precedence over the GitHub broker.
     if(report.presence.overrideToken){idToken=env.NPM_ID_TOKEN;report.tokenSource='environment';}
     else{

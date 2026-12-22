@@ -13,6 +13,45 @@ Call methods sequentially before disposing the snapshot.
 | SVG | `{kind:'css', width, height}` | Source CSS dimensions |
 | SVG paper | `{kind:'paper', name, system?, orientation?, marginMm?}` | mm dimensions and matching numeric viewBox; no PPI |
 
+## Crop and watermark
+
+These options are available from 0.0.3 and are not part of 0.0.2 or earlier. See [browser support](08-browser-support.md) for the verified scope.
+
+`toCanvas` and raster `toBlob` accept crop and watermark. SVG supports watermark only: `toSvg({crop})` and `toBlob({format:"svg",crop})` reject with `INVALID_OPTIONS/output` because clipped SVG retains out-of-region source data.
+
+- `crop:{x,y,width,height}` uses snapshot-local CSS pixels, not document/screen coordinates or DPR pixels. Omission selects the full source. Fractions are retained; all values must be finite safe-range numbers, x/y nonnegative and width/height positive. Right/bottom must be within the source; exact edges are allowed. Null, missing/extra fields and out-of-bounds rectangles return `INVALID_OPTIONS/output`. No clamp or epsilon is applied.
+- Default raster dimensions round each crop side with `floor(side*scale+0.5)`; SVG crop is rejected. A 640×420 source cropped to `{x:10.25,y:20.5,width:100.5,height:50.25}` gives 101×50 raster, 201×101 at 2×. A width or height that rounds to 0 returns `INVALID_OPTIONS/output`. `sourceRect` remains the full source.
+- Each output has at most one text or image watermark. Omission/`null` removes the module-added overlay for that output. It does not remove marks already in the source. There is no setter, accumulated layer, repetition, rotation or arbitrary HTML/CSS.
+
+| Option | Default | Range / meaning |
+| --- | --- | --- |
+| position | `{x:1,y:1}` | Each value 0–1; align the same normalized point of the inset viewport and watermark box |
+| opacity | 0.25 | 0–1 |
+| insetRatio | 0.02 | At least 0, below 0.5; relative to the shorter output side |
+| text.fontSizeRatio | 0.04 | Above 0, at most 1; relative to the shorter output side |
+| text.color | `#000000` | Only `#RGB` or `#RRGGBB` |
+| image.widthRatio | 0.20 | Above 0, at most 1; relative to the shorter output side; original aspect ratio |
+
+`kind:'text'` requires one line of 1–256 Unicode code points. Whitespace-only values, lone surrogates, C0/C1 controls, line/paragraph separators and directional controls are rejected. `<>&` remain literal text. Fixed generic sans-serif and actual measured glyph bounds are used, with no new webfont preparation or network request. Identical glyph pixels across OS/browser environments are not guaranteed.
+
+`kind:'image'` requires a native Blob of PNG/JPEG/WebP bytes. URL/data/blob URL strings, HTMLImageElement, SVG and GIF are not accepted. Encoded size must be above 0 and at most 16,000,000 bytes; decoded natural dimensions must be at most 8192 per side and 32,000,000 pixels. Output does not call the resource resolver or network policy. Invalid options/Blob brand return `INVALID_OPTIONS/output`; unsupported MIME returns `RESOURCE_UNVERIFIABLE/output`; decode failure returns `RESOURCE_FAILED/output`; byte/natural-size limits return `OUTPUT_LIMIT/output`. MIME alone does not validate an image. Decoder-internal allocation limits are not guaranteed.
+
+Version 0.0.3 uses magic-bytes.js 1.13.1 to match the first 64 encoded bytes of a nonzero-opacity image watermark against its declared PNG/JPEG/WebP MIME, then requires browser decoding and natural-size validation. A signature mismatch returns RESOURCE_UNVERIFIABLE/output. This is not complete structural validation or a guarantee against every polyglot.
+
+Placement uses the final viewport, including paper margins, rather than contentRect. With `L=min(width,height)` and `inset=L*insetRatio`, x is `inset+(width-2*inset-markWidth)*position.x`; y follows the same rule. Units are raster px or SVG viewBox units, with 96/25.4 CSS px per mm for measurement. Visible box sides and text font size must each be at least one CSS pixel after conversion. Oversized marks return `INVALID_OPTIONS/output`; no truncation, wrapping or compression is applied.
+
+Opacity 0 still validates structure, text, numbers and Blob brand/MIME/size, but skips reading, decode, measurement and composition. As with omitted/null marks, `watermarkRect` is absent. `cropRect` appears only for explicit crop and uses source CSS pixels. `watermarkRect` describes the composed box in output units; `contentRect` is the content rectangle after placement and clipping, in `meta.unit`.
+
+```js
+const marked = await snapshot.toBlob({
+  format:'png', crop:{x:40,y:60,width:480,height:300},
+  watermark:{kind:'text',text:'COMINS PREVIEW'},
+});
+const clean = await snapshot.toSvg({watermark:null});
+```
+
+Options are copied at output invocation; prepared marks are not cached in the snapshot. Run outputs sequentially: overlapping work returns BUSY. Cancellation, timeout and disposal retain ABORTED, TIMEOUT and DISPOSED; cancellation-ignoring decode/encode can retain the lock until cleanup finishes. Dispose the snapshot in finally; callers own returned Canvases and their Blob URLs. A small crop can still exceed full-source intermediate Canvas limits. Tiles, partial output and capture-level crop are not provided.
+
 ## Paper dimensions
 
 Portrait dimensions below are in mm. Landscape swaps the two sides.
@@ -51,7 +90,7 @@ const svg = await snapshot.toSvg({size:{kind:'paper', name:'A4'}});
 
 ## Layout, formats, and limits
 
-Layout applies the output dimensions, margins, then fit and alignment.
+Layout applies source crop, output dimensions, margins, fit/alignment and then watermark.
 `fit` defaults to contain; cover clips overflow and stretch scales each axis.
 `align` defaults to `{x:0.5,y:0.5}` and accepts values from 0 to 1.
 
@@ -65,20 +104,21 @@ FORMAT_UNSUPPORTED without fallback. SVG contains foreignObject.
 
 Each Canvas is limited to 8192 px per side and 32,000,000 px total. Exceeding
 either limit returns OUTPUT_LIMIT; there is no automatic downscaling or tiling.
-For the existing direct foreignObject/XHTML-div/CSS-zoom raster path, when both
+For the existing direct foreignObject/XHTML-div/CSS-zoom raster path, and for any
+raster path that crops to less than the full source, when both
 scales are at most 1 and at least one is below 1, the renderer fixes original
 layout into a 1× Canvas before shrinking. Its ceil-sized original intermediate
 is checked against the same limits before allocation, so even a small final
 output may return OUTPUT_LIMIT. This applies only when that branch is selected,
 not globally to capture inputs. The final source crop retains the true fractional
-dimensions; each operation clears its temporary Canvas in finally. Existing
-reciprocal rendering and effective-scale-1/upscale output remain unchanged.
+dimensions; each operation clears its temporary Canvas in finally. Reciprocal
+rendering without such a crop and effective-scale-1/upscale output remain unchanged.
 SVG shrinking uses only the limited text correction described below. The caller owns returned
 Canvases and application-created Blob URLs.
 
 ## Limited SVG shrinking text preservation
 
-Version 0.0.2 keeps eligible absolute-positioned single text
+Since version 0.0.2, the module keeps eligible absolute-positioned single text
 leaves and plain block paragraphs at their original shaping size, then geometrically shrinks its paint while
 retaining the container's existing shadow and clipping path. This applies only
 to the direct foreignObject SVG path when both effective CSS scales are below 1;
@@ -108,3 +148,17 @@ with no general HTML-to-vector conversion guarantee.
 Existing WebKit shadow/clip defects when externally enlarging the whole SVG remain
 separate. General native Safari support is not established; see
 [Browser support](08-browser-support.md).
+
+### Crop coordinates and SVG restriction
+
+Crop is supported only for raster output. Both SVG return paths reject any supplied crop with `INVALID_OPTIONS/output`. DOMRect and DOMRectReadOnly are rejected; pass a plain source-local CSS-pixel object. Before capture, when neither the target nor its ancestors use `transform` (including mirrors and half turns), `translate`, `rotate`, `scale` or `zoom`, and the selection is inside the target:
+
+```js
+const rootRect = target.getBoundingClientRect();
+const rect = selection.getBoundingClientRect();
+const crop = {x: rect.x - rootRect.x, y: rect.y - rootRect.y,
+  width: rect.width, height: rect.height};
+const output = await snapshot.toCanvas({crop});
+```
+
+Use coordinates measured at capture time with an existing snapshot. To output a changed layout, measure again and create a new capture. XML 1.0 forbidden watermark characters, including U+FFFE and U+FFFF, reject with `INVALID_OPTIONS/output`.

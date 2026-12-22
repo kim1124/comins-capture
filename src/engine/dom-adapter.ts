@@ -3,6 +3,8 @@ import type {PreparedDom} from '../dom/prepare.js';
 import {ignoredTags} from '../dom/inspect.js';
 import {mapCssUrls} from '../resources/css.js';
 import {CaptureError} from '../errors.js';
+/** Some engines repeat a shared CSS image in every element style before deduplicating. */
+const INLINE_IMAGE_LIMIT=128_000_000;
 /** The engine serializes only. Its original image exporters are never retained. */
 export function createDomAdapter(prepared:PreparedDom):EngineAdapter {
   return {
@@ -10,7 +12,7 @@ export function createDomAdapter(prepared:PreparedDom):EngineAdapter {
       context.checkpoint();
       // A literal specifier lets consumer bundlers include the fixed engine chunk.
       const {snapdom}=await import('./vendor/snapdom.mjs');
-      const session=prepared.session;
+      const session=prepared.session;let inlined=0;
       // Preserve the exact prepared resource bytes expected by SVG verification.
       const result=await snapdom(source,{cache:false,invalidate:true,embedFonts:false,compress:false,dpr:1,scale:1,reconcile:false,
         plugins:[{name:'comins-prepared-dom',needs:'render',
@@ -22,7 +24,14 @@ export function createDomAdapter(prepared:PreparedDom):EngineAdapter {
           afterClone(ctx){
             session.assertComplete();if(!ctx.clone)throw new CaptureError('ENGINE_FAILED','capture');
             for(const el of [ctx.clone,...Array.from(ctx.clone.querySelectorAll('*'))]){
-              const style=el.getAttribute('style');if(style)el.setAttribute('style',mapCssUrls(style,url=>{const data=prepared.urls.get(url)??url;if(!prepared.allowed.has(data))throw new CaptureError('RESOURCE_UNVERIFIABLE','capture');return data;}));
+              // The engine resolves var() but can keep the consumed inline declarations.
+              // Drop them; a remaining var() still fails the strict CSS walk below.
+              const inline=(el as HTMLElement).style;
+              for(const name of Array.from(inline))if(name.startsWith('--'))inline.removeProperty(name);
+              // The engine forces nowrap on short generated text, which would also join
+              // explicit line breaks. The generated class keeps the source value.
+              if(el.hasAttribute('data-snapdom-pseudo')&&el.textContent?.includes('\n'))inline.removeProperty('white-space');
+              const style=el.getAttribute('style');if(style)el.setAttribute('style',mapCssUrls(style,url=>{const data=prepared.urls.get(url)??url;if(!prepared.allowed.has(data))throw new CaptureError('RESOURCE_UNVERIFIABLE','capture');if((inlined+=data.length)>INLINE_IMAGE_LIMIT)throw new CaptureError('OUTPUT_LIMIT','capture');return data;}));
             }
           },beforeRender(){session.assertComplete();},afterRender(){session.assertComplete();},
         }],

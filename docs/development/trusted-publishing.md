@@ -26,9 +26,17 @@ publish.yml은 workflow_dispatch와 고정 기본 브랜치에서만 실행합�
 
 verify-and-pack job은 contents:read만 가지며 전체 verify·보안 회귀를 실행합니다. verify-release-artifact.mjs가 npm pack을 한 번 실행하고 files 허용 범위·공개 export·필수 법적 증거·정확한 전체 파일 목록·소스 바이트·추출본 Gitleaks·그 tarball의 별도 설치/SSR/API/타입 소비를 검사합니다. scanner 출력과 소비 도구 오류는 공개하지 않습니다.
 
-stage job에만 id-token:write와 npm Environment를 적용합니다. SHA 고정 action으로 같은 tarball을 전달하고 verify job의 SHA-256과 비교한 뒤 현재 npm 신원을 다시 확인하고 npm stage publish --ignore-scripts로 넘깁니다. 직접 npm publish와 npm 자동화 토큰은 사용하지 않습니다. 유지관리자의 npm2FA 승인이 있어야 공개됩니다.
+표준 게시에서는 stage job에만 id-token:write와 npm Environment를 적용합니다. 게시하지 않는 두 진단 job과 0.0.2 예외 준비 job도 같은 권한을 씁니다. SHA 고정 action으로 같은 tarball을 전달하고 verify job의 SHA-256과 비교한 뒤 현재 npm 신원을 다시 확인하고 npm stage publish --ignore-scripts로 넘깁니다. 직접 npm publish와 npm 자동화 토큰은 사용하지 않습니다. 유지관리자의 npm2FA 승인이 있어야 공개됩니다.
 
 후속 버전은 해당 소스에 필요한 브라우저·성능 검증도 출시 조건에 맞춰 완료해야 합니다. workflow에 포함된 Node 검증만으로 새로운 브라우저 지원을 주장하지 않습니다.
+
+### 버전 고정과 0.0.3 순서
+
+stage·diagnose-oidc·verify-oidc-claims 스크립트는 게시할 버전을 코드에 고정합니다. 현재 값은 0.0.3이며 다른 버전은 실행 전에 거부합니다. 다음 버전을 준비할 때는 `stage-npm-package.mjs`·`diagnose-npm-oidc.mjs`·`verify-github-oidc.mjs`와 대응 보안 시험을 함께 바꿉니다.
+
+prepare-session-stage job, `session-stage-provenance.mjs`, `stage-npm-session-package.mjs`, `check-npm-public-identity.mjs --manual-session-version`은 0.0.2에만 승인된 예외이므로 0.0.2에 고정된 채로 둡니다. 0.0.3 입력으로는 job이 시작되지 않습니다. 0.0.2를 입력하면 job은 시작되지만, package.json이 0.0.3이므로 신원 Secrets와 서명을 쓰기 전에 버전 검사에서 중단됩니다. 0.0.3에 같은 예외가 필요하면 유지관리자가 따로 승인해야 합니다.
+
+0.0.2에서는 npm OIDC 교환이 실패했고 원인이 확정되지 않았습니다. 0.0.3은 main에 병합한 뒤 diagnose-oidc 모드로 교환 성공을 먼저 확인하고 stage 모드를 실행합니다. 교환이 다시 실패하면 stage를 실행하지 않습니다. verify-oidc-claims로 GitHub 쪽 값을 확인하고 npm의 trusted publisher 등록과 비교합니다.
 
 ## 게시 후 종료
 

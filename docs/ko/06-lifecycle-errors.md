@@ -11,16 +11,16 @@
 | code | 먼저 확인할 항목 | 조치 |
 |---|---|---|
 | INVALID_TARGET | null·분리된 노드·0크기·다른 document·body 전체 | 렌더 완료 후 현재 document의 정적 HTMLElement를 전달 |
-| INVALID_OPTIONS | 잘못된 크기·출력 단위·quality·unknown key | [출력 옵션](04-output-options.md)과 [API](09-public-api.md) 대조. SVG에 PPI, PNG에 quality 지정 금지 |
+| INVALID_OPTIONS | 잘못된 크기·출력 단위·quality·unknown key·SVG crop | [출력 옵션](04-output-options.md)과 [API](09-public-api.md) 대조. SVG에 PPI, PNG에 quality 지정 금지 |
 | UNSUPPORTED_CONTENT | 폼·canvas·iframe·SVG·Shadow DOM·sticky/fixed·animation | [지원 입력](05-resources.md) 범위의 정적 대상을 구성 |
-| UNSUPPORTED_ENVIRONMENT | DOM 없는 실행·브라우저 필수 기능 부재 | import는 SSR 가능하지만 capture는 클라이언트 이벤트에서 실행 |
+| UNSUPPORTED_ENVIRONMENT | SVG 출력 시 대상 document의 window 부재, 워터마크 준비에 필요한 브라우저 기능 부재. 래스터 렌더링의 window·2D Canvas 부재는 ENGINE_FAILED, 대상 요소가 없는 호출은 INVALID_TARGET | import는 SSR 가능하지만 capture는 클라이언트 이벤트에서 실행 |
 | NETWORK_DISABLED | 기본 deny 상태의 미해결 이미지·폰트 | 신뢰 자원을 resolver Blob으로 제공하거나 허용 출처 명시 |
-| RESOURCE_FAILED | 로드/요청/decode·폰트 오류·redirect·resolver 실패 | 자원 준비 완료·유효 바이트·응답·CORS/CSP와 signal 처리 확인 |
-| RESOURCE_UNVERIFIABLE | 읽을 수 없는 stylesheet·local()·불명확한 자원 | 접근 가능한 선언과 검증 가능한 지원 자원 사용 |
+| RESOURCE_FAILED | 원본 이미지 로드·요청 오류·redirect·resolver·ready 실패, 워터마크 이미지 decode 실패 | 자원 준비 완료·유효 바이트·응답·CORS/CSP와 signal 처리 확인 |
+| RESOURCE_UNVERIFIABLE | 읽을 수 없는 stylesheet·local()·불명확한 자원·형식과 바이트 불일치·준비 단계의 이미지 decode·폰트 로드 실패 | 접근 가능한 선언과 검증 가능한 지원 자원 사용 |
 | SOURCE_CHANGED | 준비·캡처 중 DOM/계산 스타일/위치 변경 | 앱 렌더를 안정화하고 캡처 완료까지 대상 변경 방지 |
 | OUTPUT_LIMIT | Canvas 크기·면적·자원·노드 한도 | 요청 크기 또는 입력 규모를 줄임. 자동 축소·타일 분할 없음 |
 | FORMAT_UNSUPPORTED | 요청 MIME을 네이티브 인코더가 지원하지 않음 | 사용자에게 지원되는 출력 형식을 선택하게 함. 자동 대체 없음 |
-| OUTPUT_MISMATCH | 생성된 출력의 치수·MIME·decode 정합성 불충족 | 실패로 처리하고 최소 fixture·실제 브라우저 버전으로 재현 |
+| OUTPUT_MISMATCH | 생성된 원본·Canvas 치수 또는 SVG 출력의 구조 불일치. 래스터 출력의 SVG 구조 불일치는 ENGINE_FAILED | 실패로 처리하고 최소 fixture·실제 브라우저 버전으로 재현 |
 | ABORTED | 호출자 AbortSignal | 정상 취소 흐름으로 처리. 새 요청에 새 AbortController 사용 |
 | TIMEOUT | 준비·자원·출력 처리 지연 | 원인을 먼저 확인하고 필요 시 호출 timeoutMs 조정 |
 | BUSY | 같은 document의 동시 capture 또는 같은 snapshot의 동시 출력 | 각 작업을 await. 취소를 무시한 이전 작업도 완료될 때까지 대기 |

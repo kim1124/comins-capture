@@ -29,7 +29,8 @@ export function validateInventory(manifest, files) {
   assert.ok(paths.every(path => path === 'package.json' || roots.some(r => path === r || path.startsWith(r + '/'))));
   assert.ok(roots.every(r => paths.some(path => path === r || path.startsWith(r + '/'))));
   for (const path of ['package.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
-    'dist/engine/vendor/LICENSE', 'dist/engine/vendor/provenance.json']) assert.ok(paths.includes(path));
+    'dist/engine/vendor/LICENSE', 'dist/engine/vendor/provenance.json',
+    'dist/output/vendor/LICENSE', 'dist/output/vendor/provenance.json']) assert.ok(paths.includes(path));
   assert.deepEqual(Object.keys(manifest.exports), ['.']);
   for (const target of Object.values(manifest.exports['.'])) assert.ok(paths.includes(pathName(target)));
   return paths;

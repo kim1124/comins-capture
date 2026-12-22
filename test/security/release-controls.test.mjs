@@ -64,7 +64,8 @@ test('identity rejects range and tag input and always uses captured official reg
 const manifest={name:'comins-capture',version:'0.0.1',private:false,publishConfig:{access:'public'},
   files:['dist','LICENSE','THIRD_PARTY_NOTICES.md'],exports:{'.':{types:'./dist/index.d.ts',import:'./dist/index.js'}}};
 const paths=['package.json','LICENSE','THIRD_PARTY_NOTICES.md','dist/index.js','dist/index.d.ts',
-  'dist/engine/vendor/LICENSE','dist/engine/vendor/provenance.json'];
+  'dist/engine/vendor/LICENSE','dist/engine/vendor/provenance.json',
+  'dist/output/vendor/LICENSE','dist/output/vendor/provenance.json'];
 
 test('artifact rejects excluded files, traversal, duplicate entries and missing legal/export evidence',()=>{
   assert.deepEqual(validateInventory(manifest,paths),paths);
@@ -72,7 +73,7 @@ test('artifact rejects excluded files, traversal, duplicate entries and missing 
     assert.throws(()=>validateInventory(manifest,[...paths,bad]));
   }
   assert.throws(()=>validateInventory(manifest,[...paths,paths[0]]));
-  for(const missing of ['LICENSE','dist/index.js','dist/engine/vendor/LICENSE','dist/engine/vendor/provenance.json']) {
+  for(const missing of ['LICENSE','dist/index.js','dist/engine/vendor/LICENSE','dist/engine/vendor/provenance.json','dist/output/vendor/LICENSE','dist/output/vendor/provenance.json']) {
     assert.throws(()=>validateInventory(manifest,paths.filter(p=>p!==missing)));
   }
 });

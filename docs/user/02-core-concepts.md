@@ -28,6 +28,6 @@ the requested size, rather than scaling a previously exported bitmap. SVG uses
 foreignObject and is not a pure vector drawing or a design-tool interchange
 format. See [output options](04-output-options.md).
 
-The first release excludes crop, tiles, partial success, stateful/full-page
+Version 0.0.3 provides raster crop and watermarks per output. It excludes tiles, partial success, stateful/full-page
 capture, Shadow DOM, PDF, video, and automatic engine fallback. Input/resource
 validation is described in [input and resources](05-resources.md).
