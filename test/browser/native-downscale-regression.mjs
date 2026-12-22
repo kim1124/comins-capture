@@ -148,9 +148,9 @@ await check('fractional source uses ceil allocation and actual fractional source
   finally{output.width=output.height=0;}
  }finally{current.dispose();target.remove();}
 });
-for(const [width,height] of [[8192.25,1],[8000,4000.25]])await check(`intermediate OUTPUT_LIMIT ${width}x${height}`,async()=>{
+for(const [width,height,shrunk] of [[8192.25,1,1],[8000,4000.25,50]])await check(`source beyond one Canvas ${width}x${height}`,async()=>{
  const target=document.createElement('div');target.style.cssText=`width:${width}px;height:${height}px;background:#123456`;document.body.append(target);const current=await capture(target),limitDirect=usesDirect((await current.toSvg()).value);
- try{const run=await tracked(()=>current.toCanvas({size:{kind:'pixels',width:100,height:1}}));try{if(limitDirect){expect(run.error?.code==='OUTPUT_LIMIT','Intermediate allocation limit must propagate');expect(run.allocated.length===0,'Oversized intermediate allocated a Canvas');}else{if(run.error)throw run.error;expect(run.allocated.length===1&&run.draws.length===0,'Fallback allocation behavior changed');}return {code:run.error?.code??'unchanged-fallback',allocations:run.allocated.length};}finally{if(run.value?.value)run.value.value.width=run.value.value.height=0;}}
+ try{const run=await tracked(()=>current.toCanvas({size:{kind:'pixels',width:100,height:shrunk}}));try{if(run.error)throw run.error;if(limitDirect){expect(run.draws.length>1&&run.draws.every(({source})=>source.width<=8192&&source.height<=8192&&source.width*source.height<=32_000_000),'Intermediate exceeds the Canvas limit');expect(run.allocated.length===2&&run.allocated.filter(c=>c!==run.value.value).every(c=>!c.width&&!c.height),'Intermediate retained');}else{expect(run.allocated.length===1&&run.draws.length===0,'Fallback allocation behavior changed');}return {parts:run.draws.length,allocations:run.allocated.length};}finally{if(run.value?.value)run.value.value.width=run.value.value.height=0;}}
  finally{current.dispose();target.remove();}
 });
 report.status=results.every(row=>row.status==='pass')?'pass':'failed';report.completedAt=new Date().toISOString();

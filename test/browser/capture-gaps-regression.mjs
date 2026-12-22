@@ -1,0 +1,239 @@
+import {capture} from '/dist/index.js';
+import {fontData} from '/font-fixture.mjs';
+const root=document.querySelector('#fixture'),rules=document.querySelector('#rules'),output=document.querySelector('#results');
+const settle=()=>new Promise(done=>setTimeout(done,150));
+const results={},expect=(value,message)=>{if(!value)throw Error(message);};
+async function check(name,run){try{await run();results[name]='passed';}catch(e){results[name]=`failed ${e.code?`${e.code}/${e.stage}`:e.message}`;}finally{root.innerHTML='';root.removeAttribute('style');rules.textContent='';}}
+async function shoot(options,raster){
+ const shot=await capture(root,options);
+ try{
+  const canvas=(await shot.toCanvas(raster)).value,{width,height}=canvas;
+  return {svg:(await shot.toSvg()).value,width,height,data:canvas.getContext('2d').getImageData(0,0,width,height).data};
+ }finally{shot.dispose();}
+}
+async function code(run){try{await run();return 'none';}catch(e){return e.code??e.message;}}
+/** Pixels that differ by more than `tolerance` in rows below `rows`. */
+function different(a,b,tolerance=2,rows=Infinity){
+ expect(a.width===b.width&&(rows<Infinity||a.height===b.height),`size ${a.width}x${a.height} ${b.width}x${b.height}`);let count=0;
+ for(let i=0;i<Math.min(a.data.length,b.data.length,rows*a.width*4);i+=4)if([0,1,2,3].some(k=>Math.abs(a.data[i+k]-b.data[i+k])>tolerance))count++;
+ return count;
+}
+async function same(html,reference,tolerance=2,css='',referenceCss=''){
+ rules.textContent=css;root.innerHTML=html;if(html.includes('content-visibility'))await settle();const before=root.outerHTML,actual=await shoot();
+ expect(root.outerHTML===before,'source changed');
+ rules.textContent=referenceCss;root.innerHTML=reference;const count=different(actual,await shoot(),tolerance);
+ expect(count===0,`${count} pixels differ`);
+}
+
+// The engine once kept its "no generated content" answer for a stylesheet of the same length.
+await check('replaced-css',async()=>{
+ const text=svg=>/AB/.test(svg.replace(/<style[^]*?<\/style>/g,''));
+ root.innerHTML='<div class="p">x</div>';
+ for(const [css,wanted] of [['.p--before{content:"AB"}',false],['.p::before{content:"AB"}',true],['.p--before{content:"AB"}',false]]){
+  rules.textContent=css;expect(text((await shoot()).svg)===wanted,`${css} generated text`);
+ }
+});
+
+const scrollers='<div class="wrap x"><div class="box" style="overflow:scroll;width:100px;height:40px"><p style="height:90px">a</p></div></div>';
+const bar=el=>el.offsetWidth-el.clientWidth;
+async function scrollbar(options){
+ const source=bar(root.querySelector('.box')),{svg}=await shoot(options);
+ const frame=document.createElement('iframe'),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));frame.width=frame.height=300;
+ try{await new Promise(done=>{frame.onload=done;frame.src=url;document.body.append(frame);});
+  return [source,bar([...frame.contentDocument.querySelectorAll('*')].find(el=>/(?:^| )box(?: |$)/.test(el.getAttribute('class')??''))),svg];
+ }finally{frame.remove();URL.revokeObjectURL(url);}
+}
+const wide='::-webkit-scrollbar{width:21px}';
+for(const [name,css] of Object.entries({
+ supports:`@supports (display:block){.box${wide}}`,'supports-false':`.box${wide}@supports (display:nothing){.box::-webkit-scrollbar{width:9px}}`,
+ nested:`.wrap{& .box${wide}}`,'nested-implicit':`.wrap{.box${wide}}`,'nested-child':`.wrap{> .box${wide}}`,'nested-self':`.box{&${wide}}`,'nested-reversed':`.box{.wrap &${wide}}`,
+ 'nested-list':`.none,.wrap{.no,& .box${wide}}`,'nested-type':`.box{&div${wide}}`,'nested-deep':`.wrap{&.x{& .box{&${wide}}}}`,
+ 'nested-media':`.wrap{@media all{@supports (display:block){& .box${wide}}}}`,'nested-at-rule-declarations':`.box::-webkit-scrollbar{width:9px;@media all{width:21px}}`,
+ 'nested-in-scrollbar':`.box::-webkit-scrollbar{width:21px;.x &{width:9px}}`,'nested-specificity':`.wrap{& .box${wide}}.box::-webkit-scrollbar{width:9px}`,
+ repeated:`.box${wide}.box::-webkit-scrollbar{width:9px}.box${wide}`,
+ 'class-equal':`[class="box"]${wide}`,'class-end':`[class$="ox"]${wide}`,'class-not':`:not([class="other"])${wide}`,'class-parent':`[class="wrap x"] > [class]${wide}`,
+}))await check('scrollbar-'+name,async()=>{
+ rules.textContent=css;root.innerHTML=scrollers;const [source,copy,svg]=await scrollbar();
+ expect(source===copy,`source ${source} output ${copy}`);
+ expect(svg.includes('data-comins-class=')===name.startsWith('class-'),'class copy');
+});
+await check('scrollbar-nested-excluded',async()=>{
+ root.innerHTML=scrollers+'<div class="secret" style="display:flow-root">s</div>';const options={exclude:['.secret']};
+ rules.textContent=`.wrap{& .box${wide}}`;const [source,copy]=await scrollbar(options);expect(source===copy,`source ${source} output ${copy}`);
+ rules.textContent=`.secret{& + .none,.wrap &::-webkit-scrollbar{width:9px}}.box:not(:hover){.secret &,&${wide}}`;expect(await code(()=>shoot(options))==='UNSUPPORTED_CONTENT','private name kept');
+ rules.textContent=`[class="box"]${wide}`;const {svg}=await shoot(options);expect(!svg.includes('secret'),'private class in output');
+});
+
+await check('generated-3d-border',async()=>{
+ for(const style of ['inset','outset','groove','ridge'])await same('<div class="p"></div>',`<div><i style="display:block;box-sizing:border-box;width:60px;height:40px;color:#08f;border:8px ${style}"></i></div>`,2,
+  `.p::before{content:"";display:block;box-sizing:border-box;width:60px;height:40px;color:#08f;border:8px ${style}}`);
+});
+
+// Plain boxes stand in for the shadows, so no reference depends on shadow painting.
+const box=(style,inner='')=>`<div style="position:relative;width:200px;height:160px;background:#fff"><div style="position:absolute;left:50px;top:40px;width:100px;height:60px;background:#00f;${style}">${inner}</div>`;
+const flat=(top,opacity=1)=>`<div style="position:relative;width:200px;height:160px;background:#fff"><div style="position:absolute;left:50px;top:40px;width:100px;height:80px;opacity:${opacity}"><div style="height:60px;background:#00f"></div><div style="height:20px;background:red"></div></div>`;
+const drop='<i style="position:absolute;left:4px;top:4px;width:10px;height:10px;background:#0a0;filter:drop-shadow(0 12px 0 #f0f)"></i></div>',dropFlat='<i style="position:absolute;left:4px;top:4px;width:10px;height:10px;background:#0a0"></i><i style="position:absolute;left:4px;top:16px;width:10px;height:10px;background:#f0f"></i></div>';
+await check('shadow-opacity',()=>same(box('opacity:.5;box-shadow:0 20px 0 red')+'</div>',flat(0,.5)+'</div>',3));
+await check('shadow-opacity-child',()=>same(box('opacity:.5;background:none','<b style="display:block;height:60px;background:#00f;box-shadow:0 20px 0 red"></b>')+'</div>',flat(0,.5)+'</div>',3));
+await check('shadow-with-drop-shadow',()=>same(box('box-shadow:0 20px 0 red')+drop,flat()+dropFlat));
+await check('shadow-opacity-absolute-child',async()=>{
+ // A filter here would move the absolute child, which belongs to the outer box.
+ const html=shadow=>`<div style="position:relative;width:200px;height:160px;background:#fff"><div style="margin:40px 0 0 50px;width:100px;height:60px;opacity:.5;${shadow}"><b style="position:absolute;left:0;top:0;width:20px;height:20px;background:#0a0"></b></div></div>`;
+ rules.textContent='';root.innerHTML=html('box-shadow:0 20px 0 red');const a=await shoot();expect(a.data[(10*(a.width/200)*a.width+10*(a.width/200))*4]<200,'absolute child moved');
+});
+
+// The first part of a source that needs several canvases must equal a source that fits one.
+const bands=(height,width='200px')=>`<div style="width:${width};height:${height}px;background:#fa0">${Array.from({length:Math.floor(height/29)},(_,i)=>`<i style="position:absolute;left:0;top:${i*29+7}px;width:100%;height:6px;background:#08f"></i>`).join('')}${Array.from({length:30},(_,i)=>`<p style="position:absolute;left:${i*3}px;top:${i*131+3}px">Text ${i}</p>`).join('')}</div>`;
+for(const scale of [.5,.37])await check(`long-source-${scale}`,async()=>{
+ root.style.cssText='position:relative;width:200px';const size={size:{kind:'scale',value:scale}};
+ root.innerHTML=bands(8000);const one=await shoot({},size);root.innerHTML=bands(9000);const parts=await shoot({},size);
+ expect(parts.height===Math.round(9000*scale),`height ${parts.height}`);
+ const count=different(parts,one,2,Math.floor(7900*scale));expect(count===0,`${count} pixels differ`);
+});
+await check('long-source-area',async()=>{
+ root.style.width='6000px';root.innerHTML='<div style="height:6000px;background:linear-gradient(90deg,#f00 50%,#00f 50%)"></div>';
+ const image=await shoot({},{size:{kind:'scale',value:.05}}),at=(x,y)=>[...image.data.slice((y*image.width+x)*4,(y*image.width+x)*4+4)].join();
+ expect(image.width===300&&image.height===300,'size');
+ for(let y=0;y<300;y++)expect(at(20,y)==='255,0,0,255'&&at(280,y)==='0,0,255,255',`row ${y}`);
+ for(let x=0;x<300;x++)expect(at(x,150).endsWith(',255'),`column ${x}`);
+});
+await check('long-source-crop',async()=>{
+ root.style.cssText='position:relative;width:200px';root.innerHTML=bands(9000)+'<div style="height:600px;background:#0a0"></div>';
+ const image=await shoot({},{crop:{x:0,y:9000,width:200,height:600},size:{kind:'scale',value:.5}});
+ expect(image.height===300&&image.data.every((v,i)=>Math.abs(v-[0,170,0,255][i%4])<3),'crop below the canvas limit');
+});
+
+const tile=document.createElement('canvas');tile.width=tile.height=8;const paint=tile.getContext('2d');paint.fillStyle='#0a0';paint.fillRect(0,0,8,8);const png=tile.toDataURL();
+await check('data-image',async()=>{
+ const plain='<div style="height:30px;background:#0a0"></div>',solid='<div style="height:30px;background:#0a0;width:30px"></div>';
+ for(const url of [png,png.replace('image/png','IMAGE/PNG;charset=utf-8').replaceAll('+','%2B').replaceAll('=','%3D'),png+'#part']){
+  await same(`<div style="height:30px;background:url('${url}')"></div>`,plain);
+  root.innerHTML=`<img src="${url}" style="display:block;width:30px;height:30px">`;await root.firstChild.decode();const image=await shoot();
+  root.innerHTML=solid;expect(different(image,await shoot())===0,'image pixels');
+ }
+ await same('<div class="p"></div>','<div style="height:8px"><i style="display:block;width:8px;height:8px;background:#0a0"></i></div>',2,`.p{height:8px}.p::before{content:url(${png});display:block;height:8px;line-height:0}`);
+});
+// Generated images keep their natural size next to text, in any box.
+const wideTile=document.createElement('canvas');wideTile.width=40;wideTile.height=20;{const c=wideTile.getContext('2d');c.fillStyle='#0a0';c.fillRect(0,0,40,20);}
+const picture=wideTile.toDataURL();
+for(const [name,css] of Object.entries({inline:'','before-text':'content:url(U) " ab"',block:'display:block',sized:'display:block;width:60px;height:30px','inline-block':'display:inline-block',positioned:'position:absolute;right:0;top:0'}))await check('generated-image-'+name,async()=>{
+ rules.textContent=`.p{position:relative;width:200px;background:#fff}.p::before{content:url(${picture});${css.replace('U',picture)}}`;root.innerHTML='<div class="p" style="height:40px">Text</div>';await settle();
+ const {data,width}=await shoot(),scale=width/200;let left=1e9,top=1e9,right=-1,bottom=-1;
+ for(let i=0;i<data.length;i+=4)if(data[i]<90&&data[i+1]>130&&data[i+2]<90){const x=i/4%width,y=Math.floor(i/4/width);left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1);}
+ const found=[left,top,right-left,bottom-top].map(v=>v/scale),wanted=[name==='positioned'?160:0,0,40,20];
+ expect(found.every((v,i)=>Math.abs(v-wanted[i])<=1),`${found} instead of ${wanted}`);
+});
+await check('data-font',async()=>{
+ rules.textContent=`@font-face{font-family:Data;src:url("${fontData}")}#fixture{font-family:Data}`;await document.fonts.load('16px Data','A');root.textContent='A';
+ expect((await shoot()).svg.includes(fontData),'font missing');
+});
+await check('data-rejected',async()=>{
+ for(const url of [`data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>')}`,'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E','data:image/png;base64,@@@@',`data:image/jpeg;base64,${png.split(',')[1]}`]){
+  root.innerHTML=`<div style="height:9px;background:url('${url}')"></div>`;const found=await code(()=>shoot());expect(found==='RESOURCE_UNVERIFIABLE',`${url.slice(0,30)} ${found}`);
+ }
+});
+await check('data-resolver-first',async()=>{
+ paint.fillStyle='#f0f';paint.fillRect(0,0,8,8);const other=await new Promise(done=>tile.toBlob(done));
+ root.innerHTML=`<div style="height:30px;background:url('${png}')"></div>`;const image=await shoot({resources:{resolve:async()=>other}});
+ expect([...image.data.slice(0,3)].join()==='255,0,255','resolver image');
+});
+
+await check('blocked-data-images',async()=>{
+ const frame=document.createElement('iframe');
+ try{
+  const result=new Promise(done=>{globalThis.addEventListener('message',event=>done(event.data),{once:true});});
+  frame.srcdoc=`<!doctype html><meta http-equiv="Content-Security-Policy" content="img-src 'self'"><div id="t" style="width:40px;height:40px;background:red">x</div><script type="module">import {capture} from '/dist/index.js';let r;try{const s=await capture(t);await s.toSvg();r='svg';await s.toCanvas();r='canvas';}catch(e){r+=' '+e.code+'/'+e.stage;}parent.postMessage(r,'*');<\/script>`;
+  frame.width=frame.height=100;document.body.append(frame);const value=await result;expect(value==='svg UNSUPPORTED_ENVIRONMENT/output',value);
+ }finally{frame.remove();}
+});
+
+for(const [name,margin] of [['visible',0],['offscreen',9000]])await check(`content-visibility-${name}`,async()=>{
+ const html=style=>`<div style="background:#eee"><div style="${style}background:#cdf"><p style="margin:16px 0">Text</p></div><b>End</b></div>`;
+ try{
+  root.style.marginTop=`${margin}px`;root.innerHTML=html('content-visibility:auto;contain-intrinsic-size:100px 50px;');await settle();const before=root.outerHTML,image=await shoot();
+  expect(root.outerHTML===before,'source changed');
+  root.innerHTML=html(`display:flow-root;${margin?'height:50px;':''}`);const count=different(image,await shoot());expect(count===0,`${count} pixels differ`);
+ }finally{root.style.marginTop='';}
+});
+// Rules can match through elements that the clone does not have.
+for(const [name,selector] of Object.entries({class:'.theme .box',type:'body .box',attribute:'[data-theme="dark"] .box',root:':root .box',scope:':scope .box','scope-text':'[data-text=":scope"] .box','class-attribute':'[class="theme"] .box',not:'body:not(.other) .box',has:'body:has(.box) .box','own-attribute':'[data-kind="x"]','wrapper-child':'.box:not(div#none .box)',vertical:'.theme .box'}))await check('scrollbar-outer-'+name,async()=>{
+ const old=[document.body.className,document.body.dataset.theme];document.body.className='theme';document.body.dataset.theme='dark';document.body.dataset.text=':scope';
+ try{
+  const kind=name==='vertical'?wide.replace('{',':vertical{')+`.theme .box${wide}`:wide;
+  // The narrow rule comes later but is less specific, so the wide one wins only with its own specificity.
+  rules.textContent=`${selector}${kind}div${wide.replaceAll('21px','9px')}`;root.innerHTML=scrollers.replace('class="box"','class="box" data-kind="x"');const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
+ }finally{document.body.className=old[0];delete document.body.dataset.text;if(old[1]===undefined)delete document.body.dataset.theme;else document.body.dataset.theme=old[1];}
+});
+await check('scrollbar-outer-negated',async()=>{
+ document.body.classList.add('theme');
+ try{rules.textContent=`.box${wide}:not(.theme *)${wide.replaceAll('21px','9px')}.box:not(.theme *)${wide.replaceAll('21px','9px')}:scope>.wrap .box${wide.replaceAll('21px','9px')}`;root.innerHTML=scrollers;const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);}
+ finally{document.body.classList.remove('theme');}
+});
+await check('scrollbar-nested-exclusion-unrelated',async()=>{
+ root.innerHTML=scrollers+'<div class="secret" style="display:flow-root">s</div>';
+ rules.textContent=`.wrap .box${wide}.modal,.drawer{& [data-scroll]${wide}}.modal:first-child,.drawer{& [data-scroll]${wide}& [data-scroll]${wide.replace('{',':vertical{')}}.secret,.unused{&${wide}}`;const [source,copy]=await scrollbar({exclude:['.secret']});expect(source===21&&copy===21,`source ${source} output ${copy}`);
+ expect(!(await shoot({exclude:['.secret']})).svg.includes('secret'),'private class in output');
+});
+
+// Generated images combined with text equal the same inline content in an element.
+for(const [name,parts] of Object.entries({'image-text':['U',' ab'],'text-image':['ab ','U'],'two-images':['U','U'],escaped:['a"\\b ','U','\u00e9']}))await check('generated-mix-'+name,async()=>{
+ const css=parts.map(part=>part==='U'?`url(${picture})`:JSON.stringify(part)).join(' '),html=parts.map(part=>part==='U'?`<img src="${picture}" alt="">`:`<span>${part}</span>`).join('');
+ await same('<div class="p">Text</div>',`<div class="p"><i style="font-style:normal">${html}</i>Text</div>`,2,`.p{width:200px;height:40px;background:#fff;color:#000}.p::before{content:${css}}`,'.p{width:200px;height:40px;background:#fff;color:#000}');
+});
+await check('generated-mix-limit',async()=>{
+ // About 1 MB of incompressible pixels, repeated beyond the inline image limit.
+ const noise=document.createElement('canvas');noise.width=noise.height=600;const c=noise.getContext('2d'),pixels=c.createImageData(600,600);let seed=1;for(let i=0;i<pixels.data.length;i++)pixels.data[i]=i%4===3?255:(seed=seed*16807%2147483647)&255;c.putImageData(pixels,0,0);
+ rules.textContent=`.p::before{content:"a" url(${noise.toDataURL()})}`;root.innerHTML='<div class="p"></div>'.repeat(120);const found=await code(()=>shoot());expect(found==='OUTPUT_LIMIT',found);
+});
+await check('generated-mix-counter',async()=>{
+ for(const content of [`url(${picture}) counter(x)`,`counter(x) url(${picture})`,`open-quote url(${picture})`,`"a" counter(x) url(${picture})`]){
+  rules.textContent=`.p::before{content:${content}}`;root.innerHTML='<div class="p">Text</div>';const found=await code(()=>shoot());expect(found==='UNSUPPORTED_CONTENT',`${content.replace(picture,'U')} ${found}`);
+ }
+ rules.textContent='.p::before{content:"see url(x)" counter(x)}';root.innerHTML='<div class="p">Text</div>';expect(await code(()=>shoot())==='none','text that looks like an image');
+});
+
+await check('outline-source-unchanged',async()=>{
+ let changed=0;const watch=new MutationObserver(list=>{changed+=list.filter(({attributeName})=>attributeName==='style').length;});
+ rules.textContent='';root.innerHTML='<div style="background:#cdf">Text</div>';const plain=await shoot();
+ try{for(const style of ['','content-visibility:auto']){
+  root.innerHTML=`<div style="background:#cdf;outline:4px solid red;${style}">Text</div>`;await settle();const target=root.firstChild;watch.observe(target,{attributes:true,subtree:true});
+  const snapshot=await capture(target);try{const {value}=await snapshot.toCanvas();expect(value.height===plain.height/(plain.width/target.getBoundingClientRect().width),`height ${value.height}`);value.width=value.height=0;}finally{snapshot.dispose();}
+  changed+=watch.takeRecords().length;watch.disconnect();expect(!changed,`${changed} style changes`);
+ }}finally{watch.disconnect();}
+});
+for(const contain of ['size','strict','inline-size','layout'])await check(`content-visibility-contain-${contain}`,()=>same(`<div style="content-visibility:auto;contain:${contain};${/^(?:size|strict)$/.test(contain)?'height:50px;':''}background:#cdf"><p>Text</p></div><b>End</b>`,`<div style="display:flow-root;${/^(?:size|strict)$/.test(contain)?'height:50px;':''}background:#cdf"><p>Text</p></div><b>End</b>`));
+
+// Sampling differs anywhere in a part, not only where parts meet: up to 3 levels in WebKit, and one
+// step of 16 in Chromium 156 software rendering. A bar that is off by one pixel differs by far more.
+await check('long-source-horizontal',async()=>{
+ const bars=width=>`<div style="position:relative;width:${width}px;height:60px;background:#fa0">${Array.from({length:Math.floor(width/29)},(_,i)=>`<i style="position:absolute;top:0;left:${i*29+7}px;height:60px;width:6px;background:#08f"></i>`).join('')}</div>`;
+ for(const scale of [.4,.13]){
+  const size={size:{kind:'scale',value:scale}};root.style.cssText='position:relative;width:8000px';root.innerHTML=bars(8000);const one=await shoot({},size);root.style.width='20000px';root.innerHTML=bars(20000);const parts=await shoot({},size);
+  expect(parts.width===20000*scale,'width');let count=0;const limit=Math.floor(7900*scale);
+  for(let y=0;y<one.height;y++)for(let x=0;x<limit;x++)for(let c=0;c<4;c++)if(Math.abs(one.data[(y*one.width+x)*4+c]-parts.data[(y*parts.width+x)*4+c])>16){count++;break;}
+  expect(count===0,`scale ${scale}: ${count} pixels differ`);
+ }
+});
+await check('long-source-extreme',async()=>{
+ root.style.cssText='position:relative;width:200px';root.innerHTML='<div style="height:100000px;background:#0a0"></div>';
+ const image=await shoot({},{size:{kind:'pixels',width:2,height:100},fit:'stretch'});expect(image.height===100&&image.data.every((v,i)=>Math.abs(v-[0,170,0,255][i%4])<3),'solid color');
+});
+await check('long-source-abort',async()=>{
+ root.style.cssText='position:relative;width:200px';root.innerHTML=bands(20000);const snapshot=await capture(root),create=document.createElement,made=[],control=new AbortController(),draw=CanvasRenderingContext2D.prototype.drawImage;let draws=0;
+ document.createElement=function(...args){const value=create.apply(this,args);if(args[0]==='canvas')made.push(value);return value;};
+ CanvasRenderingContext2D.prototype.drawImage=function(...args){const value=draw.apply(this,args);if(args[0] instanceof HTMLCanvasElement&&++draws===2)control.abort();return value;};
+ try{const found=await code(()=>snapshot.toCanvas({size:{kind:'scale',value:.3},signal:control.signal}));if(!draws&&found==='none')return;// Some engine paths draw the SVG at its final size without parts.
+  expect(found==='ABORTED'&&draws===2,`${found} after ${draws}`);await settle();expect(made.length&&made.every(canvas=>!canvas.width&&!canvas.height),'canvas kept');}
+ finally{document.createElement=create;CanvasRenderingContext2D.prototype.drawImage=draw;snapshot.dispose();}
+});
+await check('blocked-watermark',async()=>{
+ const frame=document.createElement('iframe');
+ try{
+  const result=new Promise(done=>{globalThis.addEventListener('message',event=>done(event.data),{once:true});});
+  frame.srcdoc=`<!doctype html><meta http-equiv="Content-Security-Policy" content="img-src 'self'"><div id="t" style="width:40px;height:40px;background:red">x</div><script type="module">import {capture} from '/dist/index.js';let r;try{const s=await capture(t);await s.toCanvas({watermark:{kind:'image',source:await(await fetch('${picture}')).blob()}});r='canvas';}catch(e){r=e.code+'/'+e.stage;}parent.postMessage(r,'*');<\/script>`;
+  frame.width=frame.height=100;document.body.append(frame);const value=await result;expect(value==='UNSUPPORTED_ENVIRONMENT/output',value);
+ }finally{frame.remove();}
+});
+await check('container-type-margins',()=>same('<div style="background:#eee"><div style="container-type:inline-size;background:#cdf"><p style="margin:16px 0">Text</p></div><b>End</b></div>','<div style="background:#eee"><div style="display:flow-root;background:#cdf"><p style="margin:16px 0">Text</p></div><b>End</b></div>'));
+results.status=Object.values(results).every(v=>v==='passed')?'passed':'failed';
+output.textContent=JSON.stringify(results);

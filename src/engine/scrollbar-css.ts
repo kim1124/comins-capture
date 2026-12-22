@@ -2,14 +2,16 @@ import {CaptureError} from '../errors.js';
 
 // SnapDOM 3.2.0 yo/Hf의 수집 범위는 유지하며, 확실히 무관한 host만 제외한다.
 const enginePattern=/::-(?:webkit-(?:scrollbar|meter|progress|slider)|moz-(?:meter|progress))/i;
-const terminalPseudo=/::-(?:webkit-(?:scrollbar(?:-button|-thumb|-track|-track-piece|-corner)?|resizer|meter(?:-bar|-inner-element|-optimum-value|-suboptimum-value|-even-less-good-value)?|progress(?:-bar|-value|-inner-element)?|slider(?:-thumb|-runnable-track)?)|moz-(?:meter-bar|progress-bar))(?::(?:hover|active))*$/i;
+const terminalPseudo=/::-(?:webkit-(?:scrollbar(?:-button|-thumb|-track|-track-piece|-corner)?|resizer|meter(?:-bar|-inner-element|-optimum-value|-suboptimum-value|-even-less-good-value)?|progress(?:-bar|-value|-inner-element)?|slider(?:-thumb|-runnable-track)?)|moz-(?:meter-bar|progress-bar))(?::(?:hover|active|horizontal|vertical|decrement|increment|start|end|double-button|single-button|no-button|corner-present|window-inactive))*$/i;
 
 /** Deliberately incomplete selector analysis: unknown always retains the original rule. */
 export function scrollbarHosts(selector:string):readonly string[]|undefined {
   return scrollbarParts(selector)?.map(part=>part.host);
 }
-function scrollbarParts(selector:string):readonly {host:string;text:string}[]|undefined {
-  if(selector.length>16_384)return;
+const SELECTOR_LIMIT=16_384;
+/** Top-level parts of a selector list, or undefined when it cannot be read. */
+function selectorList(selector:string):readonly string[]|undefined {
+  if(selector.length>SELECTOR_LIMIT)return;
   const parts:string[]=[];let start=0,quote='',comment=false,escaped=false;
   const stack:string[]=[];
   for(let i=0;i<selector.length;i++){
@@ -26,6 +28,10 @@ function scrollbarParts(selector:string):readonly {host:string;text:string}[]|un
   }
   if(quote||comment||escaped||stack.length)return;
   parts.push(selector.slice(start));
+  return parts;
+}
+function scrollbarParts(selector:string):readonly {host:string;text:string}[]|undefined {
+  const parts=selectorList(selector);if(!parts)return;
   const hosts:{host:string;text:string}[]=[];
   for(const part of parts){
     const value=part.trim(),match=terminalPseudo.exec(value);
@@ -87,6 +93,44 @@ export function renameEngineClasses(element:Element,prefix:string):void {
   for(const name of Array.from(element.classList))if(engineClass.test(name))element.classList.replace(name,renamedClass(name,prefix));
 }
 const renameClasses=(selector:string,prefix:string)=>selector.replace(/\\.|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\.(c\d+)(?![\w\\-]|[^\0-\x7f])/g,(token,name)=>name?'.'+renamedClass(name,prefix):token);
+/** Holds the source class value, because the engine adds its own class to the clone. */
+export const classAttribute='data-comins-class';
+const attributeTokens=/\\.|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\[(?:[^\]"'\\]|\\.|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*\]/g;
+/** Points class attribute selectors at the copied source value. */
+const sourceClassAttributes=(selector:string)=>selector.replace(attributeTokens,token=>token[0]==='['&&classAttributes(token).length?token.replace(/^(\[\s*(?:[^\s|=\]]*\|)?\s*)class/i,`$1${classAttribute}`):token);
+const nestingTokens=new RegExp(`${attributeTokens.source}|&(${ident})?`,'gi');
+/**
+ * The selector of a nested rule without nesting. An empty string matches nothing, and
+ * undefined means that it cannot be written safely.
+ */
+function unnest(parent:string,selector:string):string|undefined {
+  const parts=selectorList(selector);
+  // The nesting selector cannot represent a pseudo-element.
+  const owners=selectorList(parent)?.map(part=>part.trim()).filter(part=>!/::|:(?:before|after|first-line|first-letter)(?![\w-])/i.test(part.replace(attributeTokens,'')));
+  if(!parts||!owners)return;
+  if(!owners.length)return '';
+  const any=`:is(${owners.join(',')})`,result:string[]=[];let length=0;
+  for(const item of parts){
+    let part=item.trim(),count=0;
+    const nesting=(text:string)=>{let found=0;for(const match of text.matchAll(nestingTokens))if(match[0][0]==='&')found++;return found;};
+    count=nesting(part);
+    if(!count||/^[>+~]/.test(part)){part='& '+part;count++;}
+    if((length+=part.length+count*any.length)>SELECTOR_LIMIT)return;
+    // One parent in front needs no :is(), so the host can still be matched to captured nodes.
+    const plain=owners.length===1&&count===1&&/^&(?![\w\\-]|[^\0-\x7f])/.test(part);
+    result.push(plain?owners[0]+part.slice(1):part.replace(nestingTokens,(token,type)=>token[0]==='&'?(type??'')+any:token));
+  }
+  return result.join(',');
+}
+/** The element part of one selector and its native scrollbar part, for matching only. */
+function hostOf(part:string):{host:string;pseudo:string}|undefined {
+  const value=part.trim(),match=terminalPseudo.exec(value);if(!match)return;
+  const host=value.slice(0,match.index),bare=host.replace(attributeTokens,'x');
+  if(bare.includes('::'))return;
+  return {host:host.trim()?(/[\s>+~]$/.test(bare)?host+'*':host):'*',pseudo:match[0]};
+}
+/** Marks the cloned elements that a selector matched in the source. */
+const scrollbarAttribute='data-comins-scrollbar';
 /** Unescaped id and class names written in a selector, including inside functions. */
 function namesIn(selector:string):string[] {
   return Array.from(selector.matchAll(/[#.]((?:\\(?:[\da-f]{1,6}\s?|[^\n\r\f\da-f])|[\w-]|[^\0-\x7f])+)/gi),
@@ -94,12 +138,13 @@ function namesIn(selector:string):string[] {
 }
 
 /** Call-owned traversal; no document cache or retained DOM references. */
-export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkpoint:()=>void,privateNames?:ReadonlySet<string>,prefix='comins-source-',cloned:readonly Element[]=nodes):string {
+export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkpoint:()=>void,privateNames?:ReadonlySet<string>,prefix='comins-source-',cloned:readonly Element[]=nodes,copies?:ReadonlyMap<Element,Element>):string {
   let work=0,bytes=0;
   const view=root.ownerDocument.defaultView;
   // The SVG validator rejects at-rules. Keep what applies now, like every other
   // computed value in the snapshot, instead of emitting the condition.
   const applies=(query:string|undefined)=>!query||!view||view.matchMedia(query).matches;
+  const supported=(condition:string)=>{const css=(view as (Window & typeof globalThis)|null)?.CSS;try{return !css?.supports||css.supports(condition);}catch{return false;}};
   const seen=new Set<string>(),active=new Set<CSSStyleSheet>();
   const tick=()=>{checkpoint();if(++work>250_000)throw new CaptureError('OUTPUT_LIMIT','capture');};
   const matched=(host:string)=>{
@@ -130,6 +175,15 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
   const kept=(selector:string):string|undefined=>{
     const parts=scrollbarParts(selector);
     if(!privateNames)return !parts||parts.some(part=>matched(part.host))?selector:undefined;
+    // Without states, a selector with structural or logical pseudo-classes either matches now or never.
+    if(!parts){
+      const list=selectorList(selector)?.map(part=>({text:part.trim(),host:hostOf(part)?.host}));
+      if(list?.every(({host})=>host&&!/:(?!(?:is|where|not|has|nth-[a-z-]+|lang|dir)\(|(?:(?:first|last|only)-(?:child|of-type)|root|empty)(?![\w-]))/i.test(host.replace(attributeTokens,'x')))){
+        const related=list.filter(({host})=>matched(host!)).map(({text})=>text).join(',');
+        if(!related)return;
+        selector=related;
+      }
+    }
     // With exclusions keep only the parts that captured nodes match. What remains must
     // not describe an excluded element by name, attribute or sibling position.
     const text=parts?parts.filter(part=>matched(part.host)).map(part=>part.text).join(','):selector;
@@ -138,39 +192,71 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
     return text;
   };
   const rulesOf=(sheet:CSSStyleSheet):CSSRuleList|undefined=>{try{return sheet.cssRules;}catch{return;}};
-  const visit=(rules:CSSRuleList,depth:number):string=>{
+  // An identical later rule wins the cascade again, so it keeps its last position.
+  const emit=(css:string)=>{if(!seen.delete(css)){bytes+=css.length;if(bytes>4_000_000)throw new CaptureError('OUTPUT_LIMIT','capture');}seen.add(css);};
+  const marked=new Map<string,string>();
+  /**
+   * Ancestors, siblings, attributes and states of the source can be missing in the output. A
+   * selector that reads them names the elements it matches now and keeps its specificity.
+   */
+  const located=(text:string,output:string)=>{
+    const before=selectorList(text),after=selectorList(output);
+    if(!copies||!before||before.length!==after?.length)return output;
+    return after.map((part,index)=>{
+      const known=marked.get(part);if(known!==undefined)return known;
+      const source=hostOf(before[index]!),target=hostOf(part);let result=part;
+      if(source&&target&&/[\s>+~:[]/.test(target.host.replace(/\\[^]/g,'x')))try{
+        checkpoint();
+        const wanted=[...(root.matches(source.host)?[root]:[]),...Array.from(root.querySelectorAll(source.host))].flatMap(element=>copies.get(element)??[]);
+        const name=`s${marked.size}`;
+        for(const element of wanted){tick();bytes+=name.length+1;if(bytes>4_000_000)throw new CaptureError('OUTPUT_LIMIT','capture');element.setAttribute(scrollbarAttribute,`${element.getAttribute(scrollbarAttribute)??''} ${name}`.trim());}
+        result=wanted.length?`:is(:where([${scrollbarAttribute}~="${name}"]),${target.host}:not(*))${target.pseudo}`:'';
+      }catch(error){if(error instanceof CaptureError)throw error;}
+      marked.set(part,result);return result;
+    }).filter(Boolean).join(',');
+  };
+  /** `nested` replaces the original rule text when the rule is nested or has nested rules. */
+  const keep=(selector:string,source:string,nested?:string)=>{
+    // Outside @scope, :scope is the document root, but matches() and querySelectorAll() read it as their element.
+    const text=kept(selector.replace(/"[^"\\]*(?:\\[^][^"\\]*)*"|'[^'\\]*(?:\\[^][^'\\]*)*'|\\[^]|:scope(?![\w-])/gi,token=>token[0]===':'?':root':token));if(text===undefined)return;
+    // The rename must not change which elements a kept rule matches, and internal
+    // attributes exist only in the clone.
+    if(dependsOnRename(text)||/data-comins-/i.test(text))throw new CaptureError('UNSUPPORTED_CONTENT','capture');
+    const output=located(text,sourceClassAttributes(renameClasses(text,prefix)));
+    if(!output)return;
+    if(nested!==undefined){if(nested)emit(`${output} { ${nested} }`);return;}
+    if(output!==selector&&!source.startsWith(selector))throw new CaptureError('UNSUPPORTED_CONTENT','capture');
+    const css=output===selector?source:output+source.slice(selector.length);if(css)emit(css);
+  };
+  /** `parent` is the unnested selector around these rules; false when it could not be written. */
+  const visit=(rules:CSSRuleList,depth:number,parent?:string|false):void=>{
     if(depth>64)throw new CaptureError('OUTPUT_LIMIT','capture');
-    let result='';
     for(let index=0;index<rules.length;index++){
       tick();const rule=rules[index]!;
       if(rule.type===3){
         const sheet=(rule as CSSImportRule).styleSheet;
-        if(sheet&&!sheet.disabled&&applies((rule as CSSImportRule).media?.mediaText)&&!active.has(sheet)){const nested=rulesOf(sheet);if(nested){active.add(sheet);try{result+=visit(nested,depth+1);}finally{active.delete(sheet);}}}
+        if(sheet&&!sheet.disabled&&applies((rule as CSSImportRule).media?.mediaText)&&!active.has(sheet)){const nested=rulesOf(sheet);if(nested){active.add(sheet);try{visit(nested,depth+1);}finally{active.delete(sheet);}}}
       }else if(rule.type===4){
         const media=rule as CSSMediaRule;
-        if(applies(media.conditionText))result+=visit(media.cssRules,depth+1);
+        if(applies(media.conditionText))visit(media.cssRules,depth+1,parent);
+      }else if(rule.type===12){
+        const supports=rule as CSSSupportsRule;
+        if(supported(supports.conditionText))visit(supports.cssRules,depth+1,parent);
       }else if(rule.type===1){
-        const style=rule as CSSStyleRule,selector=style.selectorText||'';
-        const text=enginePattern.test(selector)?kept(selector):undefined;
-        if(text!==undefined){
-          // Nested rules are serialized with the parent but escape the checks above.
-          if(privateNames&&style.cssRules?.length)throw new CaptureError('UNSUPPORTED_CONTENT','capture');
-          const output=renameClasses(text,prefix),source=style.cssText;
-          // The rename must not change which elements a kept rule matches. Nested rules are
-          // copied as they are, so they may not mention an engine-namespace class at all.
-          if(dependsOnRename(text)||
-            style.cssRules?.length&&/\.c(?:\d|omins-source)|\[[^\]]*class/i.test(source.slice(selector.length)))throw new CaptureError('UNSUPPORTED_CONTENT','capture');
-          if(output!==selector&&!source.startsWith(selector))throw new CaptureError('UNSUPPORTED_CONTENT','capture');
-          const css=output===selector?source:output+source.slice(selector.length);if(css&&!seen.has(css)){seen.add(css);bytes+=css.length;if(bytes>4_000_000)throw new CaptureError('OUTPUT_LIMIT','capture');result+=css;}
-        }
+        const style=rule as CSSStyleRule,own=style.selectorText||'',children=style.cssRules?.length?style.cssRules:undefined;
+        const selector=parent===undefined?own:parent===false?undefined:parent&&unnest(parent,own);
+        if(selector===undefined){if(enginePattern.test(own))throw new CaptureError('UNSUPPORTED_CONTENT','capture');}
+        else if(enginePattern.test(selector))keep(selector,style.cssText,children||parent!==undefined?style.style.cssText:undefined);
+        if(children)visit(children,depth+1,selector??false);
+      }else if(rule.type===0&&parent&&'style' in rule&&!('cssRules' in rule)&&enginePattern.test(parent)){
+        // Declarations written after a nested rule belong to the rule around them.
+        keep(parent,'',(rule as unknown as CSSStyleRule).style.cssText);
       }
     }
-    return result;
   };
-  let css='';
   for(const sheet of Array.from(root.ownerDocument.styleSheets)){
     tick();if(sheet.disabled||!applies(sheet.media?.mediaText))continue;
-    const rules=rulesOf(sheet);if(rules){active.add(sheet);try{css+=visit(rules,0);}finally{active.delete(sheet);}}
+    const rules=rulesOf(sheet);if(rules){active.add(sheet);try{visit(rules,0);}finally{active.delete(sheet);}}
   }
-  return css;
+  return Array.from(seen).join('');
 }

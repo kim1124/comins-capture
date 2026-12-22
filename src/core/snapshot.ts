@@ -84,7 +84,7 @@ export function createSnapshot(artifact: VerifiedSvg, engine: SvgRenderer, meta:
       throw new CaptureError('OUTPUT_LIMIT','output');
     let canvas:HTMLCanvasElement;
     try { canvas=await op.wait(()=>owned!.engine.render(owned!.artifact,op,plan,watermark),discardCanvas); }
-    catch(error) {op.checkpoint();if(error instanceof CaptureError&&error.code==='OUTPUT_LIMIT')throw error;throw new CaptureError('ENGINE_FAILED','output');}
+    catch(error) {op.checkpoint();if(error instanceof CaptureError&&['OUTPUT_LIMIT','UNSUPPORTED_ENVIRONMENT'].includes(error.code))throw error;throw new CaptureError('ENGINE_FAILED','output');}
     if(canvas.width!==area.width||canvas.height!==area.height){discardCanvas(canvas);throw new CaptureError('OUTPUT_MISMATCH','output');}
     return canvas;
   }

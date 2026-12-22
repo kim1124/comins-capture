@@ -51,7 +51,7 @@ const marked = await snapshot.toBlob({
 const clean = await snapshot.toSvg({watermark:null});
 ```
 
-Options are copied at output invocation; prepared marks are not cached in the snapshot. Run outputs sequentially: overlapping work returns BUSY. Cancellation, timeout and disposal retain ABORTED, TIMEOUT and DISPOSED; cancellation-ignoring decode/encode can retain the lock until cleanup finishes. Dispose the snapshot in finally; callers own returned Canvases and their Blob URLs. A small crop can still exceed full-source intermediate Canvas limits. Tiles, partial output and capture-level crop are not provided.
+Options are copied at output invocation; prepared marks are not cached in the snapshot. Run outputs sequentially: overlapping work returns BUSY. Cancellation, timeout and disposal retain ABORTED, TIMEOUT and DISPOSED; cancellation-ignoring decode/encode can retain the lock until cleanup finishes. Dispose the snapshot in finally; callers own returned Canvases and their Blob URLs. There is no API for tiled output, partial output or capture-level crop.
 
 ## Paper dimensions
 
@@ -105,14 +105,14 @@ WebP requires native support for the requested MIME. Unsupported encoders return
 FORMAT_UNSUPPORTED without fallback. SVG contains foreignObject.
 
 Each Canvas is limited to 8192 px per side and 32,000,000 px total. Exceeding
-either limit returns OUTPUT_LIMIT; there is no automatic downscaling or tiling.
+either limit returns OUTPUT_LIMIT; output is never downscaled automatically.
 For the existing direct foreignObject/XHTML-div/CSS-zoom raster path, and for any
 raster path that crops to less than the full source, when both
 scales are at most 1 and at least one is below 1, the renderer fixes original
-layout into a 1× Canvas before shrinking. Its ceil-sized original intermediate
-is checked against the same limits before allocation, so even a small final
-output may return OUTPUT_LIMIT. This applies only when that branch is selected,
-not globally to capture inputs. The final source crop retains the true fractional
+layout into a 1× Canvas before shrinking. From 0.0.3, a source
+that exceeds these limits is drawn in up to 64 parts. OUTPUT_LIMIT can remain when one
+output pixel would stand for about 8000 source pixels or more, and remains when 64
+parts are not enough. The final source crop retains the true fractional
 dimensions; each operation clears its temporary Canvas in finally. Reciprocal
 rendering without such a crop and effective-scale-1/upscale output remain unchanged.
 SVG shrinking uses only the limited text correction described below. The caller owns returned

@@ -1,4 +1,5 @@
 import {CaptureError} from '../errors.js';
+import {decodeImage} from './decode.js';
 import type {LayoutPlan} from '../geometry/layout.js';
 import type {ManagedOperation} from '../lifecycle/operation.js';
 import type {Rect,WatermarkOptions} from '../types.js';
@@ -81,7 +82,7 @@ export async function prepareWatermark(input:NormalizedWatermark|null,plan:Layou
    });op.checkpoint();
    const expected=`data:${input.source.type};base64,`;if(!dataUri.startsWith(expected))throw new CaptureError('RESOURCE_UNVERIFIABLE','output');
    image.src=dataUri;
-   try{await image.decode();}catch{op.checkpoint();throw new CaptureError('RESOURCE_FAILED','output');}
+   try{await decodeImage(image,view,op,'output');}catch(error){op.checkpoint();if(error instanceof CaptureError)throw error;throw new CaptureError('RESOURCE_FAILED','output');}
    op.checkpoint();const w=image.naturalWidth,h=image.naturalHeight;
    if(!Number.isInteger(w)||!Number.isInteger(h)||w<=0||h<=0)throw new CaptureError('RESOURCE_FAILED','output');
    if(w>8192||h>8192||w*h>32_000_000)throw new CaptureError('OUTPUT_LIMIT','output');

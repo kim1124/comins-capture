@@ -55,3 +55,22 @@ test('deferred SVG and stylesheet resources reject before resolver or network wo
   assert.equal(calls,0);
  });
 });
+
+test('base64 data URLs need no network, follow the resolver and keep every limit',async()=>{
+ await withOp(async op=>{
+  const fetch=()=>{throw Error('unexpected request');},read=async(url,options={},extra={})=>(await module.resolveResources([entry('r1',url,extra)],'https://source.invalid/',{fetch,...options},op)).get('r1');
+  for(const url of ['data:image/png;base64,aW1hZ2U=','data:image/png;charset=utf-8;BASE64,aW1h%5A2U%3D#part','data:image/png;base64, aW1h Z2U'])for(const network of ['deny','same-origin']){
+   const blob=await read(url,{network});assert.equal(await blob.text(),'image',url);assert.match(blob.type,/^image\/png/);
+  }
+  const other=new Blob(['other'],{type:'image/png'});
+  assert.equal(await (await read('data:image/png;base64,aW1hZ2U=',{resolve:async()=>other})).text(),'other');
+  assert.equal(await (await read('data:image/png;base64,aW1hZ2U=',{resolve:async()=>undefined})).text(),'image');
+  for(const url of ['data:image/png,image','data:image/svg+xml,%3Csvg/%3E','data:image/png;base64,@@','data:image/png;base64,=','data:image/png;base64,==','data:image/png;base64,A==','data:image/png;base64,%E0%A4%A','data:base64,aW1h'])await assert.rejects(read(url),{code:'RESOURCE_UNVERIFIABLE'},url);
+  await assert.rejects(read('data:image/png;base64,'),{code:'OUTPUT_LIMIT'});
+  const large=bytes=>'data:image/png;base64,'+'A'.repeat(Math.ceil(bytes/3)*4);
+  assert.equal((await read(large(15_999_999))).size,15_999_999);
+  await assert.rejects(read(large(16_000_002)),{code:'OUTPUT_LIMIT'});
+  await assert.rejects(read(large(6_000_000),{},{references:11}),{code:'OUTPUT_LIMIT'});
+  await assert.rejects(read('data:image/png;base64,'+' '.repeat(64_000_100)+'aW1h'),{code:'OUTPUT_LIMIT'});
+ });
+});

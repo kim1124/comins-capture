@@ -156,8 +156,8 @@ See [browser evidence and limits](docs/user/08-browser-support.md).
 
 ## Browser support and limits
 
-Version 0.0.3 passed 11 authored regression suites in Playwright WebKit 27.2 at
-DPR 1 and 2 and in native Safari 27.3 at DPR 2. Playwright Chromium 156 at DPR 1
+Version 0.0.3 passed 12 authored regression suites in installed Chrome 159 and
+Playwright WebKit 27.2 at DPR 1 and 2, and in native Safari 27.3 at DPR 2. Playwright Chromium 156 at DPR 1
 and 2 passed the same suites except one exact-pixel comparison of an integer crop. See
 [the support guide](docs/user/08-browser-support.md) for the scope and open items.
 The following October 21–23 results and pending conditions are historical and
@@ -196,9 +196,8 @@ publication remain pending. Edge, Firefox and physical mobile devices are
 unverified for this runtime. WebKit tests do not establish native Safari support.
 Broad CSS, low-end systems, long-duration memory and full-image pixel equality
 are not guaranteed. Each Canvas is limited to 8192 px per side and 32,000,000 px
-total. The new direct raster-downscale path also checks its ceil-sized original
-Canvas; even a small final output can return OUTPUT_LIMIT when that intermediate
-exceeds either limit. This is not a global capture-input limit.
+total. From 0.0.3, a larger source can still be shrunk when the output fits these
+limits. See [output options](https://github.com/kim1124/comins-capture/blob/main/docs/user/04-output-options.md).
 
 ## Repository guidance
 

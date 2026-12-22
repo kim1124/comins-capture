@@ -41,7 +41,7 @@ const marked = await snapshot.toBlob({
 const clean = await snapshot.toSvg({watermark:null});
 ```
 
-옵션은 출력 호출 시 복사하며 워터마크를 snapshot에 캐시하지 않습니다. 출력은 순차 실행하고 겹치면 BUSY입니다. 취소 ABORTED·timeout TIMEOUT·dispose DISPOSED를 유지하며 늦게 끝나는 decode/encode가 정리될 때까지 잠금을 유지할 수 있습니다. snapshot은 finally에서 dispose하고 반환 Canvas·앱 Blob URL은 호출자가 해제합니다. 작은 crop이라도 full-source 중간 Canvas가 한도를 넘으면 OUTPUT_LIMIT일 수 있습니다. 타일·partial·capture 단계 crop은 제공하지 않습니다.
+옵션은 출력 호출 시 복사하며 워터마크를 snapshot에 캐시하지 않습니다. 출력은 순차 실행하고 겹치면 BUSY입니다. 취소 ABORTED·timeout TIMEOUT·dispose DISPOSED를 유지하며 늦게 끝나는 decode/encode가 정리될 때까지 잠금을 유지할 수 있습니다. snapshot은 finally에서 dispose하고 반환 Canvas·앱 Blob URL은 호출자가 해제합니다. 출력을 여러 타일로 나눠 받는 API와 partial·capture 단계 crop은 제공하지 않습니다.
 
 ## 크기·용지
 
@@ -88,7 +88,7 @@ const svg = await snapshot.toSvg({size:{kind:'paper',name:'A4'}});
 
 ## 한도·소유권
 
-각 Canvas는 한 변 8192 px·면적 32,000,000 px 이내입니다. 초과 시 OUTPUT_LIMIT이며 자동 축소·분할하지 않습니다. 기존 direct foreignObject/XHTML div·CSS zoom 경로와, 원본보다 작은 영역을 crop하는 모든 래스터 경로에서 두 축 모두 1 이하이며 적어도 한 축이 1 미만인 래스터 출력은 원본을 배율1 Canvas로 확정한 뒤 축소합니다. 이때 원본의 소수 크기를 각각 올림한 중간 Canvas에도 같은 한도를 할당 전에 검사하므로 최종 출력이 작아도 OUTPUT_LIMIT일 수 있습니다. 실제 이 분기에서만 적용하며 capture 입력 전체의 새 제한은 아닙니다. 소수 원본 크기는 최종 source crop에 유지하고 임시 Canvas는 작업별 finally에서 해제합니다. 원본보다 작은 영역으로 crop하지 않는 reciprocal 경로·실효 배율1·확대는 유지합니다. SVG 축소는 아래 제한된 텍스트 보정을 적용하며, 일반 텍스트 전체의 줄 배치 보존을 보증하지 않습니다. 반환 Canvas와 소비자가 생성한 Blob URL은 소비자가 해제합니다.
+각 Canvas는 한 변 8192 px·면적 32,000,000 px 이내입니다. 출력이 한도를 넘으면 OUTPUT_LIMIT이며 자동으로 줄이지 않습니다. 기존 direct foreignObject/XHTML div·CSS zoom 경로와, 원본보다 작은 영역을 crop하는 모든 래스터 경로에서 두 축 모두 1 이하이며 적어도 한 축이 1 미만인 래스터 출력은 원본을 배율1 Canvas로 확정한 뒤 축소합니다. 0.0.3부터 원본이 중간 Canvas 한도를 넘으면 최대 64조각으로 나눠 그립니다. 출력 1픽셀이 원본 약 8,000px 이상을 대표할 만큼 줄이면 최종 출력이 작아도 OUTPUT_LIMIT일 수 있고, 64조각으로 부족하면 OUTPUT_LIMIT입니다. 소수 원본 크기는 최종 source crop에 유지하고 임시 Canvas는 작업별 finally에서 해제합니다. 원본보다 작은 영역으로 crop하지 않는 reciprocal 경로·실효 배율1·확대는 유지합니다. SVG 축소는 아래 제한된 텍스트 보정을 적용하며, 일반 텍스트 전체의 줄 배치 보존을 보증하지 않습니다. 반환 Canvas와 소비자가 생성한 Blob URL은 소비자가 해제합니다.
 
 출력 meta는 캡처 meta에 width/height/unit(px·css-px·mm), mime, contentRect를 추가합니다. mime은 toBlob·toSvg에서 출력 형식이고 toCanvas에서는 null입니다. sourceRect는 원본 CSS 영역입니다. 명시적 crop의 cropRect와 실제 워터마크의 watermarkRect가 선택적으로 추가됩니다. totalWidth·totalHeight·타일 메타데이터는 없습니다.
 

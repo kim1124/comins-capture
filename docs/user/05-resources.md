@@ -34,7 +34,7 @@ Available from 0.0.3.
 - `exclude?: readonly string[]` defaults to omission: at most 32 CSS selectors, each nonblank and at most 512 characters. The list is copied/frozen before ready; matches are resolved on the source after ready. Empty lists and no matches are no-ops. A matching display:none element creates no replacement box; the original id and class are removed from its clone, and scrollbar rules are collected from elements outside the exclusion. Nested matches merge into the outermost match. Invalid syntax or matching the capture root returns `INVALID_OPTIONS/prepare`.
 - Targets require positive dimensions, static/relative positioning, zero margins and block/flow-root display. They must already establish an independent formatting context through flow-root or hidden/auto/scroll overflow on both axes. Existing zero-scroll requirements remain. The target and ancestors through the capture root require ordinary block/flow-root layout without transforms, zoom, floats, columns or vertical writing. Inline/table/flex/grid contexts return `UNSUPPORTED_CONTENT/prepare`. The new exclusion constraint does not extend beyond the capture root.
 - Full input allowlists, source-change checks and resource policies still apply. Excluded input/button/canvas/Shadow DOM remain unsupported; excluded images still need resolver/network authorization. Exclusion does not bypass default-deny. Use static ordinary HTML for an example toolbar rather than buttons.
-- When a box is replaced, original source classes using the engine's `c` plus digits namespace are rejected with UNSUPPORTED_CONTENT/prepare because generated style ownership would be ambiguous. When no box is replaced, such classes are renamed to unused names instead, but a scrollbar rule whose `[class...]` selector may depend on a renamed class is rejected with UNSUPPORTED_CONTENT/capture. Scrollbar rules keep only the selectors that match content outside the exclusion. A kept rule with nested rules, a kept selector that names an id or class found only in excluded content, or that combines an attribute selector with a sibling combinator or unparsed syntax, is rejected with `UNSUPPORTED_CONTENT/capture`.
+- When a box is replaced, original source classes using the engine's `c` plus digits namespace are rejected with UNSUPPORTED_CONTENT/prepare because generated style ownership would be ambiguous. When no box is replaced, such classes are renamed to unused names instead, but a scrollbar rule whose `[class...]` selector may depend on a renamed class is rejected with UNSUPPORTED_CONTENT/capture. Scrollbar rules keep only the selectors that match content outside the exclusion. A kept selector that names an id or class found only in excluded content, or that combines an attribute selector with a sibling combinator or unparsed syntax, is rejected with `UNSUPPORTED_CONTENT/capture`.
 - Replacement boxes omit original id/class/title/alt, text, images, descendants and pseudo content. Text/images/styles shared with surviving nodes remain. This is output omission, not secure erasure or privacy anonymization of source pages, intermediate resources, fonts or accessible DOM.
 
 ## Network policy
@@ -95,6 +95,17 @@ Unreadable active stylesheets, unverifiable FontFace declarations, and local() f
 sources are rejected. Every capture includes a SYSTEM_FONT
 diagnostic, whichever fonts it uses, because system and fallback fonts depend on
 the environment; matching glyphs across browsers are not guaranteed.
+
+### `data:` resources and CSP
+
+From 0.0.3, base64 `data:` images and fonts are read without a request, so they work
+with `network:'deny'`. A resolver still runs first. The size limits and type checks are
+the same as for other resources. `data:` URLs without base64, and SVG images, are
+rejected with RESOURCE_UNVERIFIABLE.
+
+Capture and PNG, JPEG, WebP and Canvas output use `data:` images internally. If the page
+has a CSP, allow `data:` in `img-src`, and in `font-src` when you use web fonts.
+Blocked images fail with UNSUPPORTED_ENVIRONMENT.
 
 ## Limits and validation
 

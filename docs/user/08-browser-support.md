@@ -6,22 +6,21 @@
 
 Version 0.0.3 adds raster crop, watermarks and restricted block exclusion, and
 fixes failed captures and wrong output in 0.0.2. The results below are for the
-final source on 2026-12-22. They do not establish support for every browser or
+final source on 2026-12-23. They do not establish support for every browser or
 stylesheet.
 
 | Environment | Result |
 | --- | --- |
-| Native Safari 27.3 (macOS 27.3, DPR 2) | 11 regression suites, 15 resource checks and 7 automatic visual checks passed |
-| Installed Chrome 159.0.8154.113 (headless, DPR 1 and 2) | 11 regression suites passed |
-| Playwright WebKit 27.2 (DPR 1 and 2) | 11 regression suites passed; not a substitute for native Safari |
-| Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 11 suites passed |
+| Native Safari 27.3 (macOS 27.3, DPR 2) | 12 regression suites, 15 resource checks and 7 automatic visual checks passed |
+| Installed Chrome 159.0.8154.113 (headless, DPR 1 and 2) | 12 regression suites passed |
+| Playwright WebKit 27.2 (DPR 1 and 2) | 12 regression suites passed; not a substitute for native Safari |
+| Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 12 suites passed |
 
-- The Safari checks ran while the screen was locked, on a test copy that replaced
-  `requestAnimationFrame` with a timer.
+- The Safari checks ran on a test copy that replaced `requestAnimationFrame` with a timer.
 - The same integer-crop comparison also failed in Chromium 160 on 2026-12-20,
   differing in 9 channels by at most 4. The cause is unknown.
 - Human comparison of source and output was not performed on the final source.
-  Installed Chrome ran only the 11 regression suites, not the resource or
+  Installed Chrome ran only the 12 regression suites, not the resource or
   automatic visual checks.
 - General SVG shrinking fidelity and WebKit shadow/clip defects when externally
   enlarging a whole SVG remain unresolved.
@@ -31,20 +30,27 @@ stylesheet.
 In Safari 27.2, the first raster export could omit a CSS background image.
 Version 0.0.3 adds helper images that reference the same backgrounds to the raster
 copy and requests synchronous decoding. The 12 first-image
-checks included in the 11 suites passed in Safari 27.3.
+checks included in the 12 suites passed in Safari 27.3.
 
 Safari reverses vertical `box-shadow` and `text-shadow` offsets and misplaces inset
 shadows when it draws an SVG on a canvas. Version 0.0.3 detects this and corrects the shadows in PNG, JPEG and
-Canvas output. SVG output is not affected. Two limits remain:
+Canvas output. SVG output is not affected. These limits remain:
 
-- If the capture also contains a `drop-shadow()` filter, the correction is not
-  applied, so `box-shadow` and `text-shadow` can still be reversed.
-- The `box-shadow` of an element with, or inside, an `opacity` below 1 can show
-  through the translucent element.
+- If the capture also contains a `drop-shadow()` filter, only plain shadows are
+  corrected. Inset shadows, shadows with a spread value, the `box-shadow` of elements
+  without an opaque background, and shadows of transformed elements can still be
+  reversed or missing.
+- In such a capture, the `box-shadow` of an element with its own `opacity` or a `filter`
+  other than `drop-shadow()` can be reversed. Inside a parent with `opacity` or `filter`,
+  it can be missing.
+- The `box-shadow` of a translucent element can show through it when the correction
+  would move its `position:absolute` descendants.
 
-Scrollbar styles are taken from top-level rules, `@media` rules whose
-media condition matches, and readable active `@import` sheets, and are serialized
-without the media condition. Escaped selectors are also checked for relevance.
+Scrollbar styles are taken from top-level rules, nested rules, `@media` and
+`@supports` rules whose condition matches, and readable active `@import` sheets, and
+are serialized without the condition. Rules that match through ancestors outside the
+capture target also apply. Scrollbar rules inside `@layer`, `@container`, `@scope` or
+`adoptedStyleSheets` are omitted without an error.
 
 Large backgrounds can increase export time. In one comparison on 2026-12-15 with a
 single 16,000,000-byte PNG, the data URI of the temporary raster SVG grew from about 21.35 million to
