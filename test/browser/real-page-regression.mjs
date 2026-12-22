@@ -176,6 +176,61 @@ for(const [name,style,at,not] of [['down','box-shadow:0 20px 0 red',[100,160],[1
   }
  }finally{shot.dispose();}
 });
+// Compares every element's box in the output with the source, relative to the captured root.
+const sameBoxes=async(html,selector)=>{
+ root.innerHTML=html;const target=root.firstChild,boxes=(base,list)=>[...list].map(e=>{const a=e.getBoundingClientRect(),b=base.getBoundingClientRect();if(getComputedStyle(e).display==='contents')return [0,0,0,0]; // No box.
+  return [a.x-b.x,a.y-b.y,a.width,a.height];});
+ const before=boxes(target,target.querySelectorAll(selector));expect(before.length,'no boxes');
+ const shot=await capture(target),frame=document.createElement('iframe');frame.width=frame.height=600;
+ try{
+  const svg=(await shot.toSvg()).value;await new Promise(done=>{frame.onload=done;frame.srcdoc='<!doctype html><body style="margin:0">'+svg;document.body.append(frame);});
+  const doc=frame.contentDocument,after=boxes(doc.querySelector('svg'),doc.querySelectorAll(`foreignObject :is(${selector})`)).slice(-before.length); // The engine and the root add outer boxes.
+  expect(after.length===before.length&&after.every((box,i)=>box.every((v,j)=>Math.abs(v-before[i][j])<=.51)),`${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+ }finally{shot.dispose();frame.remove();}
+};
+const frame=html=>`<div style="width:300px;padding:20px;background:#fff;font:16px/24px Arial">${html}</div>`;
+for(const [name,table,caption] of [
+ ['top','',''],['bottom','caption-side:bottom',''],['height','height:140px',''],['collapse','border-collapse:collapse',''],
+ ['spaced','','margin:5px 0 7px;padding:3px;border:2px solid'],['border-box','','box-sizing:border-box;padding:6px;height:50px'],
+ ['min-height','min-height:130px',''],['vertical-min-width','writing-mode:vertical-lr;min-width:150px',''],
+ ['content-box','box-sizing:content-box;padding:9px;border:3px solid',''],['vertical','writing-mode:vertical-rl',''],
+])await check(`table-caption-${name}`,()=>sameBoxes(frame(`<table border="1" style="${table}"><caption style="${caption}">표</caption><tr><td>1</td><td rowspan="2">2</td></tr><tr><td>3</td></tr></table>`),'table,caption,tr,td'));
+for(const [name,html] of [
+ ['inline','글 <table style="display:inline-table"><caption>표</caption><tr><td>1</td></tr></table> 뒤'],
+ ['nested','<table><caption>밖</caption><tr><td><table><caption>안</caption><tr><td>1</td></tr></table></td></tr></table>'],
+ ['multiple','<table style="height:200px"><caption style="margin:16px 0">가</caption><caption style="margin:16px 0">나</caption><tr><td>1</td></tr></table>'],
+ ['negative-margin','<table style="height:90px"><caption style="height:12px;margin-bottom:-24px">표</caption><tr><td>1</td></tr></table>'],
+ ['contents','<div style="display:table;height:120px"><div style="display:contents"><p style="display:table-caption">표</p></div><div style="display:table-row"><div style="display:table-cell">1</div></div></div>'],
+])await check(`table-caption-${name}`,()=>sameBoxes(frame(html),'table,caption,td,p,div'));
+await check('table-caption-root',()=>sameBoxes('<table style="height:90px"><caption>표</caption><tr><td>1</td></tr></table>','caption,td'));
+await check('table-caption-css',()=>sameBoxes(frame('<div style="display:table"><p style="display:table-caption">표</p><div style="display:table-row"><div style="display:table-cell">1</div></div></div>'),'div,p'));
+for(const [name,html] of [
+ ['block','<p>위</p><div style="container-type:inline-size"><p>안</p></div><p>아래</p>'],
+ ['list-item','<ul><li style="container-type:inline-size"><p>안</p></li><li>둘</li></ul>'],
+ ['size','<p>위</p><div style="container-type:size;height:60px"><p>안</p></div><p>아래</p>'],
+ ['list-item-float','<div style="float:left;width:60px;height:60px"></div><ul style="margin:0;padding-left:20px"><li style="container-type:inline-size;width:100px">글</li></ul>'],
+ ['list-item-inner-float','<ul><li style="container-type:inline-size"><div style="float:left;width:40px;height:60px">가</div>글</li><li>둘</li></ul>'],
+ ['flex','<p>위</p><div style="container-type:inline-size;display:flex"><p>안</p></div><p>아래</p>'],
+ ['positioned','<div style="position:relative;height:90px"><div style="container-type:inline-size;margin:10px"><p style="position:absolute;top:4px;right:6px;margin:0">안</p>글</div></div>'],
+])await check(`container-type-${name}`,()=>sameBoxes(frame(html),'p,div,ul,li'));
+await check('container-type-scrollbar-style-condition',async()=>{
+ const style=css('.ctp{container-type:inline-size;overflow:auto;height:40px}.ctp:not([style])::-webkit-scrollbar{width:20px}');
+ try{root.innerHTML=frame('<div class="ctp"><p>안</p></div>');const shot=await capture(root.firstChild);
+  try{const parsed=new DOMParser().parseFromString((await shot.toSvg()).value,'image/svg+xml');expect(parsed.querySelector('.ctp:not([style])'),'scroll container gained a style attribute');}finally{shot.dispose();}}finally{style.remove();}
+});
+await check('three-dimensional-border-color',async()=>{
+ // Direct SVG images show how this browser paints each border; the capture must match the source declaration.
+ // Outer and inner halves of all four sides.
+ const samples=context=>[[20,1],[20,3],[20,10],[20,8],[1,6],[3,6],[38,6],[36,6]].map(([x,y])=>[...context.getImageData(x,y,1,1).data].join()).join(' ');
+ const pixel=async html=>{const image=new Image();image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><foreignObject width="40" height="20"><div xmlns="http://www.w3.org/1999/xhtml">${html}</div></foreignObject></svg>`);await image.decode();const canvas=document.createElement('canvas');canvas.width=40;canvas.height=20;const context=canvas.getContext('2d');context.drawImage(image,0,0);return samples(context);};
+ for(const [style,color] of ['inset','outset','groove','ridge'].flatMap(style=>[[style,''],[style,'#36c']])){
+  const css=`height:12px;box-sizing:border-box;color:#a22;border:4px ${style} ${color}`,expected=await pixel(`<div style="${css}"></div>`);
+  root.innerHTML=`<div style="width:40px;height:20px"><div style="${css}"></div></div>`;const shot=await capture(root.firstChild);
+  try{const got=samples((await shot.toCanvas()).value.getContext('2d'));expect(got===expected,`${style} ${color}: ${got} vs ${expected}`);}finally{shot.dispose();}
+ }
+ const rule='<hr style="margin:0;width:40px;box-sizing:border-box;height:12px;border-width:4px"/>',expected=await pixel(rule);root.innerHTML=`<div style="width:40px;height:20px">${rule}</div>`;const shot=await capture(root.firstChild);
+ try{const got=samples((await shot.toCanvas()).value.getContext('2d'));expect(got===expected,`hr: ${got} vs ${expected}`);}finally{shot.dispose();}
+});
 const shadowed=text=>`<div style="width:200px;height:200px;background:#fff"><div style="position:relative;left:50px;top:50px;width:100px;height:100px;background:#00f;box-shadow:0 20px 0 red">${text}</div></div>`;
 await check('shadow-text-mentions-filter',async()=>{
  root.innerHTML=shadowed('drop-shadow(0 0 0 red)');const shot=await capture(root.firstChild);

@@ -8,14 +8,14 @@ import {resourceMime} from '../resources/mime.js';
 import {createExtensionSession,type ExtensionSession} from '../engine/snapdom-extension.js';
 export interface PreparedDom {
   root:HTMLElement;session:ExtensionSession;urls:Map<string,string>;allowed:Set<string>;fonts:readonly string[];
-  nodes:WeakMap<Element,DomNode>;dispose():void;
+  nodes:WeakMap<Element,DomNode>;sources:Map<string,HTMLElement>;dispose():void;
 }
 async function dataUrl(blob:Blob,doc:Document):Promise<string> {
   return new Promise((resolve,reject)=>{const reader=new doc.defaultView!.FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new CaptureError('RESOURCE_FAILED','prepare'));reader.readAsDataURL(blob);});
 }
 export async function prepareDom(inspection:DomInspection,resources:ResolvedResources,op:ManagedOperation):Promise<PreparedDom> {
-  const doc=inspection.root.ownerDocument,view=doc.defaultView!,urls=new Map<string,string>(),allowed=new Set<string>(),nodes=new WeakMap<Element,DomNode>(),fonts:string[]=[];
-  for(const n of inspection.nodes)nodes.set(n.element,n);
+  const doc=inspection.root.ownerDocument,view=doc.defaultView!,urls=new Map<string,string>(),allowed=new Set<string>(),nodes=new WeakMap<Element,DomNode>(),sources=new Map<string,HTMLElement>(),fonts:string[]=[];
+  for(const n of inspection.nodes){nodes.set(n.element,n);sources.set(n.ref,n.element);}
   let bytes=0;
   for(const entry of inspection.resources){
     op.checkpoint();const blob=resources.get(entry.resourceRef);bytes+=blob.size*(entry.references??1);
@@ -69,5 +69,5 @@ export async function prepareDom(inspection:DomInspection,resources:ResolvedReso
     if(node?.image){const data=urls.get(node.image);if(!data)throw new CaptureError('RESOURCE_UNVERIFIABLE','capture');clone.setAttribute('src',data);}
     return clone;
   }},op);
-  return {root:inspection.root,session,urls,allowed,fonts,nodes,dispose(){session.dispose();urls.clear();allowed.clear();fonts.length=0;}};
+  return {root:inspection.root,session,urls,allowed,fonts,nodes,sources,dispose(){session.dispose();urls.clear();sources.clear();allowed.clear();fonts.length=0;}};
 }

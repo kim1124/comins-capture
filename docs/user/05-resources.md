@@ -92,8 +92,9 @@ face still passes through validation. If a media change alters the selected
 faces during capture, the operation fails with `SOURCE_CHANGED`.
 
 Unreadable active stylesheets, unverifiable FontFace declarations, and local() font
-sources are rejected. SYSTEM_FONT diagnostics flag environment-dependent
-system/fallback fonts; matching glyphs across browsers are not guaranteed.
+sources are rejected. Every capture includes a SYSTEM_FONT
+diagnostic, whichever fonts it uses, because system and fallback fonts depend on
+the environment; matching glyphs across browsers are not guaranteed.
 
 ## Limits and validation
 

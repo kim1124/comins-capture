@@ -3,6 +3,7 @@
 [한국어](../ko/04-output-options.md) · [Documentation index](../README.md)
 
 All output methods return `{value, meta}` and reuse the same validated SVG.
+`meta.mime` is the output type for toBlob and toSvg, and null for toCanvas.
 Call methods sequentially before disposing the snapshot.
 
 | Output | Size option | Default |
@@ -94,8 +95,9 @@ Layout applies source crop, output dimensions, margins, fit/alignment and then w
 `fit` defaults to contain; cover clips overflow and stretch scales each axis.
 `align` defaults to `{x:0.5,y:0.5}` and accepts values from 0 to 1.
 
-Background is transparent by default, except JPEG defaults to white. Explicit
-transparent JPEG is rejected. Accepted colors are hex, the 16 lowercase basic
+Background is transparent by default, except JPEG defaults to white. For
+JPEG, transparent, null, and hex colors with an alpha below fully opaque are
+rejected with INVALID_OPTIONS. Accepted colors are hex, the 16 lowercase basic
 CSS color names, transparent, or null; arbitrary CSS functions/URLs are rejected.
 
 JPEG/WebP quality defaults to 0.92. Do not specify quality for PNG/SVG.

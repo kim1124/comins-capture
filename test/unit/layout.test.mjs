@@ -29,6 +29,9 @@ test('invalid, mixed and out-of-bounds geometry never clamps or silently downsca
  assert.throws(()=>planLayout(source,{size:{kind:'paper',name:'A4',ppi:300}},'svg'),{code:'INVALID_OPTIONS'});
  assert.throws(()=>planLayout(source,{size:{kind:'scale',value:2}},'svg'),{code:'INVALID_OPTIONS'});
  assert.throws(()=>planLayout(source,{background:null},'raster',1,'jpeg'),{code:'INVALID_OPTIONS'});
+ for(const background of ['transparent','#fff8','#ffffff80','#FFFFFF00'])assert.throws(()=>planLayout(source,{background},'raster',1,'jpeg'),{code:'INVALID_OPTIONS'});
+ for(const background of ['#ffff','#FFFFFFFF','#fff'])assert.ok(planLayout(source,{background},'raster',1,'jpeg').background);
+ assert.ok(planLayout(source,{background:'#fff8'},'raster',1,'png').background);
  const large=planLayout(source,{size:{kind:'pixels',width:20000,height:10000}},'raster');assert.equal(large.outputSize.width,20000);
 });
 test('fractional source-local crop controls dimensions without clamping',()=>{
