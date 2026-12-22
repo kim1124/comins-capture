@@ -2,7 +2,7 @@
 
 [한국어](../ko/07-playground.md) · [Documentation index](../README.md)
 
-This is the 0.0.3 Playground. Run `npm run dev` from the checkout and open <http://127.0.0.1:6004>.
+This is the 0.0.3 Playground. Run `npm run dev` from the checkout and open `http://127.0.0.1:6004/`.
 The server builds first and has no HMR. Rebuild after source changes.
 Use CAPTURE_PORT for another port. The authored source sample is 640×420 CSS px.
 

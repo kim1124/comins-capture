@@ -7,7 +7,7 @@
 `toCanvas`와 래스터 `toBlob`은 출력별 `crop`과 `watermark`를 받습니다. SVG는 워터마크만 지원하며 `toSvg({crop})`와 `toBlob({format:"svg",crop})`는 영역 밖 원문 노출 방지를 위해 `INVALID_OPTIONS/output`으로 거부합니다. 순서는 **원본 crop → size·용지 여백·fit·align·배경 → 워터마크**입니다. 같은 불변 snapshot을 재사용하며 원본 DOM을 다시 캡처하거나 줄바꿈을 crop 크기에 맞춰 재계산하지 않습니다.
 
 - `crop:{x,y,width,height}`는 snapshot 로컬 CSS px입니다. 문서/화면 좌표·DPR 픽셀이 아닙니다. 생략은 원본 전체이며 소수를 유지합니다. x/y는 0 이상, width/height는 양수이고 모든 값은 유한한 안전 범위의 수여야 합니다. 우/하단은 원본 경계 이하여야 하며 정확한 경계는 허용합니다. null·누락 필드·추가 key·범위 초과는 `INVALID_OPTIONS/output`입니다. 자동 clamp·epsilon 허용은 없습니다.
-- 기본 raster 크기는 crop 각 변을 `floor(변×배율+0.5)`로 반올림하고, SVG crop은 거부합니다. 640×420 원본의 `{x:10.25,y:20.5,width:100.5,height:50.25}`는 기본 raster 101×50, 2배 201×101입니다. `sourceRect`는 전체 원본을 유지합니다.
+- 기본 raster 크기는 crop 각 변을 `floor(변×배율+0.5)`로 반올림하고, SVG crop은 거부합니다. 640×420 원본의 `{x:10.25,y:20.5,width:100.5,height:50.25}`는 기본 raster 101×50, 2배 201×101입니다. 반올림한 너비나 높이가 0이면 `INVALID_OPTIONS/output`입니다. `sourceRect`는 전체 원본을 유지합니다.
 - 워터마크는 출력마다 text 또는 image 하나입니다. 생략/`null`은 모듈 추가 계층을 해제합니다. 원본 이미지·DOM에 이미 존재하는 워터마크를 제거하지 않습니다. setter·누적·반복·회전·임의 CSS/HTML은 없습니다.
 
 | 옵션 | 기본값 | 범위·의미 |
@@ -102,7 +102,7 @@ const svg = await snapshot.toSvg({size:{kind:'paper',name:'A4'}});
 
 ## DOMRect 좌표 변환
 
-crop은 일반 객체만 받습니다. DOMRect/DOMRectReadOnly를 직접 넘기면 `INVALID_OPTIONS/output`입니다. 변환 예시는 대상과 조상에 `transform`(반전·180도 회전 포함)·`translate`·`rotate`·`scale`·`zoom`이 없고 선택 영역이 대상 안에 있을 때 캡처 직전 화면 좌표를 사용합니다. 캡처 이후 레이아웃이 바뀌면 다시 측정해야 합니다.
+crop은 일반 객체만 받습니다. DOMRect/DOMRectReadOnly를 직접 넘기면 `INVALID_OPTIONS/output`입니다. 변환 예시는 대상과 조상에 `transform`(반전·180도 회전 포함)·`translate`·`rotate`·`scale`·`zoom`이 없고 선택 영역이 대상 안에 있을 때 캡처 직전 화면 좌표를 사용합니다. 기존 snapshot에는 캡처 당시 좌표를 사용합니다. 바뀐 레이아웃을 출력하려면 좌표를 다시 측정하고 새로 캡처합니다.
 
 ```js
 const targetRect = target.getBoundingClientRect();

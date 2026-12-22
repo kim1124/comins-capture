@@ -20,7 +20,7 @@ These options are available from 0.0.3 and are not part of 0.0.2 or earlier. See
 `toCanvas` and raster `toBlob` accept crop and watermark. SVG supports watermark only: `toSvg({crop})` and `toBlob({format:"svg",crop})` reject with `INVALID_OPTIONS/output` because clipped SVG retains out-of-region source data.
 
 - `crop:{x,y,width,height}` uses snapshot-local CSS pixels, not document/screen coordinates or DPR pixels. Omission selects the full source. Fractions are retained; all values must be finite safe-range numbers, x/y nonnegative and width/height positive. Right/bottom must be within the source; exact edges are allowed. Null, missing/extra fields and out-of-bounds rectangles return `INVALID_OPTIONS/output`. No clamp or epsilon is applied.
-- Default raster dimensions round each crop side with `floor(side*scale+0.5)`; SVG crop is rejected. A 640×420 source cropped to `{x:10.25,y:20.5,width:100.5,height:50.25}` gives 101×50 raster, 201×101 at 2×. `sourceRect` remains the full source.
+- Default raster dimensions round each crop side with `floor(side*scale+0.5)`; SVG crop is rejected. A 640×420 source cropped to `{x:10.25,y:20.5,width:100.5,height:50.25}` gives 101×50 raster, 201×101 at 2×. A width or height that rounds to 0 returns `INVALID_OPTIONS/output`. `sourceRect` remains the full source.
 - Each output has at most one text or image watermark. Omission/`null` removes the module-added overlay for that output. It does not remove marks already in the source. There is no setter, accumulated layer, repetition, rotation or arbitrary HTML/CSS.
 
 | Option | Default | Range / meaning |
@@ -161,4 +161,4 @@ const crop = {x: rect.x - rootRect.x, y: rect.y - rootRect.y,
 const output = await snapshot.toCanvas({crop});
 ```
 
-Re-measure if layout changed. XML 1.0 forbidden watermark characters, including U+FFFE and U+FFFF, reject with `INVALID_OPTIONS/output`.
+Use coordinates measured at capture time with an existing snapshot. To output a changed layout, measure again and create a new capture. XML 1.0 forbidden watermark characters, including U+FFFE and U+FFFF, reject with `INVALID_OPTIONS/output`.

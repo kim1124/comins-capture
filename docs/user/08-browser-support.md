@@ -29,8 +29,9 @@ Version 0.0.3 adds helper images that reference the same backgrounds to the rast
 copy and requests synchronous decoding. The 12 first-image
 checks included in the 11 suites passed in Safari 27.3.
 
-Scrollbar styles are taken from top-level rules and from `@media` and
-`@import` rules that currently apply, and are serialized without the condition. Escaped selectors are also checked for relevance.
+Scrollbar styles are taken from top-level rules, `@media` rules whose
+media condition matches, and readable active `@import` sheets, and are serialized
+without the media condition. Escaped selectors are also checked for relevance.
 
 Large backgrounds can increase export time. In one comparison on 2026-12-15 with a
 single 16,000,000-byte PNG, the data URI of the temporary raster SVG grew from about 21.35 million to

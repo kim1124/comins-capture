@@ -83,7 +83,7 @@ npm run verify
 npm run dev
 ```
 
-Open <http://127.0.0.1:6004>. Use `CAPTURE_PORT=6014 npm run dev` for another
+Open `http://127.0.0.1:6004/`. Use `CAPTURE_PORT=6014 npm run dev` for another
 port. The server has no HMR; rebuild and refresh after source changes.
 See [output options](04-output-options.md), [resources](05-resources.md), and
 [current browser evidence](08-browser-support.md) before integrating.
