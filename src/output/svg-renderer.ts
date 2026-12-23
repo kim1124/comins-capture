@@ -1,6 +1,7 @@
 import {prepareWatermark,appendWatermark,watermarkSvg,type PreparedWatermark} from './watermark.js';
 import type {SvgRenderer,VerifiedSvg} from '../engine/contract.js';
 import type {LayoutPlan} from '../geometry/layout.js';
+import {inheritLoss,watchContext} from './context-loss.js';
 import {CaptureError} from '../errors.js';
 import {mapCssUrls} from '../resources/css.js';
 import {decodeImage} from './decode.js';
@@ -209,14 +210,14 @@ export function createSvgRenderer(doc:Document):SvgRenderer {
     const sourceSize={width:Math.ceil(output.sourceSize.width),height:Math.ceil(output.sourceSize.height)};
     // A source larger than one canvas is drawn in parts.
     const tiles=fitsCanvas(sourceSize)?[{output:plan.clipRect,source:{x:0,y:0,...sourceSize}}]:sourceTiles(plan,output.sourceSize);
-    const source=doc.createElement('canvas');let canvas:HTMLCanvasElement|undefined;
+    const source=watchContext(doc.createElement('canvas'));let canvas:HTMLCanvasElement|undefined;
     try{
      const shadows=await shadowsFor(output.svg,view);context.checkpoint();
      for(const tile of tiles){
       const area={x:0,y:0,width:tile.source.width,height:tile.source.height},whole=tiles.length===1&&fitsCanvas(sourceSize);
       const full=whole?{x:0,y:0,...output.sourceSize}:area;
       await paintSvg(source,output,{outputSize:{width:area.width,height:area.height},cropRect:whole?full:tile.source,clipRect:full,drawRect:full,contentRect:full,scaleX:1,scaleY:1,unit:'px',background:null},doc,context,shadows);
-      if(!canvas){canvas=doc.createElement('canvas');canvas.width=plan.outputSize.width;canvas.height=plan.outputSize.height;}
+      if(!canvas){canvas=watchContext(doc.createElement('canvas'));canvas.width=plan.outputSize.width;canvas.height=plan.outputSize.height;}
       const ctx=canvas.getContext('2d');if(!ctx)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');
       if(plan.background&&tile===tiles[0]){ctx.fillStyle=plan.background;ctx.fillRect(0,0,canvas.width,canvas.height);}
       ctx.save();ctx.beginPath();ctx.rect(plan.clipRect.x,plan.clipRect.y,plan.clipRect.width,plan.clipRect.height);ctx.clip();
@@ -228,12 +229,13 @@ export function createSvgRenderer(doc:Document):SvgRenderer {
       }
       ctx.restore();
      }
+     inheritLoss(canvas!,source);
      if(watermark)await paintWatermark(canvas!,watermark,plan,doc,context);context.checkpoint();return canvas!;
     }catch(error){if(canvas){canvas.width=0;canvas.height=0;}throw error;}
     finally{source.width=0;source.height=0;}
    }
    const shadows=await shadowsFor(output.svg,view);context.checkpoint();
-   const canvas=doc.createElement('canvas');
+   const canvas=watchContext(doc.createElement('canvas'));
    try{await paintSvg(canvas,output,plan,doc,context,shadows);if(watermark)await paintWatermark(canvas,watermark,plan,doc,context);context.checkpoint();return canvas;}
    catch(error){canvas.width=0;canvas.height=0;throw error;}
   },

@@ -23,6 +23,7 @@
 - 한 변이 8,192px을 넘거나 면적이 32,000,000px을 넘는 원본도 축소한 출력이 한도 안이면 나눠 그려 출력합니다. 출력 한도는 그대로입니다.
 - base64 `data:` 이미지와 폰트를 네트워크 요청 없이 읽습니다. `network:'deny'`에서도 됩니다. 크기 한도와 형식 검사는 같고, base64가 아닌 `data:` 주소와 SVG는 `RESOURCE_UNVERIFIABLE`로 거부합니다.
 - 페이지의 CSP가 `data:` 이미지를 막으면 `ENGINE_FAILED` 대신 `UNSUPPORTED_ENVIRONMENT`로 알립니다.
+- 출력 중 브라우저의 GPU 연결이 끊기면 `toBlob()`이 오류 없이 빈 이미지를 반환하던 문제를 수정했습니다. 한 번 다시 그리고, 그래도 끊기면 `ENGINE_FAILED`로 실패합니다.
 - `content-visibility:auto` 요소를 캡처할 수 있습니다. 화면 밖이라 브라우저가 그리지 않은 요소는 자리 크기를 유지합니다.
 - 캡처 대상에 `outline`이 있으면 `SOURCE_CHANGED`로 실패하던 문제를 수정했습니다. 대상의 `outline`은 캡처 영역 밖이므로 출력에 나오지 않습니다.
 - `::before`·`::after`의 `content:url()` 이미지 크기가 원본과 다르던 문제, 이미지와 글자를 함께 쓰면 글자가 빠지던 문제를 수정했습니다. `counter()`처럼 문자열이 아닌 값과 이미지를 함께 쓰면 `UNSUPPORTED_CONTENT`로 거부합니다.

@@ -1,7 +1,13 @@
 import {capture} from '/dist/index.js';
 import {fontData} from '/font-fixture.mjs';
 const root=document.querySelector('#fixture'),rules=document.querySelector('#rules'),output=document.querySelector('#results');
-const settle=()=>new Promise(done=>setTimeout(done,150));
+/** Safari slows the timers of a hidden page more and more, so messages take their place there. */
+const pause=()=>new Promise(done=>{if(!document.hidden)return setTimeout(done,20);const {port1,port2}=new MessageChannel();port1.onmessage=()=>{port1.close();done();};port2.postMessage(0);});
+/** Waits for a state instead of a fixed time, because a busy computer can take longer. */
+async function until(ready,message,limit=10_000){for(const end=performance.now()+limit;!ready();await pause())if(performance.now()>end)throw Error(`timed out: ${message}`);}
+/** Waits until the browser has decided whether it renders the contents of content-visibility:auto. A hidden page may never decide. */
+const skipped=new WeakMap();document.addEventListener('contentvisibilityautostatechange',event=>skipped.set(event.target,event.skipped),true);
+const rendered=(wanted=true)=>until(()=>[...root.querySelectorAll('[style*="content-visibility"]')].every(element=>skipped.get(element)===!wanted),`content-visibility in a ${document.visibilityState} page`,document.hidden?1_000:10_000);
 const results={},expect=(value,message)=>{if(!value)throw Error(message);};
 async function check(name,run){try{await run();results[name]='passed';}catch(e){results[name]=`failed ${e.code?`${e.code}/${e.stage}`:e.message}`;}finally{root.innerHTML='';root.removeAttribute('style');rules.textContent='';}}
 async function shoot(options,raster){
@@ -19,7 +25,7 @@ function different(a,b,tolerance=2,rows=Infinity){
  return count;
 }
 async function same(html,reference,tolerance=2,css='',referenceCss=''){
- rules.textContent=css;root.innerHTML=html;if(html.includes('content-visibility'))await settle();const before=root.outerHTML,actual=await shoot();
+ rules.textContent=css;root.innerHTML=html;if(html.includes('content-visibility'))await rendered();const before=root.outerHTML,actual=await shoot();
  expect(root.outerHTML===before,'source changed');
  rules.textContent=referenceCss;root.innerHTML=reference;const count=different(actual,await shoot(),tolerance);
  expect(count===0,`${count} pixels differ`);
@@ -117,7 +123,7 @@ await check('data-image',async()=>{
 const wideTile=document.createElement('canvas');wideTile.width=40;wideTile.height=20;{const c=wideTile.getContext('2d');c.fillStyle='#0a0';c.fillRect(0,0,40,20);}
 const picture=wideTile.toDataURL();
 for(const [name,css] of Object.entries({inline:'','before-text':'content:url(U) " ab"',block:'display:block',sized:'display:block;width:60px;height:30px','inline-block':'display:inline-block',positioned:'position:absolute;right:0;top:0'}))await check('generated-image-'+name,async()=>{
- rules.textContent=`.p{position:relative;width:200px;background:#fff}.p::before{content:url(${picture});${css.replace('U',picture)}}`;root.innerHTML='<div class="p" style="height:40px">Text</div>';await settle();
+ rules.textContent=`.p{position:relative;width:200px;background:#fff}.p::before{content:url(${picture});${css.replace('U',picture)}}`;root.innerHTML='<div class="p" style="height:40px">Text</div>';const loaded=new Image();loaded.src=picture;await loaded.decode();
  const {data,width}=await shoot(),scale=width/200;let left=1e9,top=1e9,right=-1,bottom=-1;
  for(let i=0;i<data.length;i+=4)if(data[i]<90&&data[i+1]>130&&data[i+2]<90){const x=i/4%width,y=Math.floor(i/4/width);left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1);}
  const found=[left,top,right-left,bottom-top].map(v=>v/scale),wanted=[name==='positioned'?160:0,0,40,20];
@@ -150,7 +156,7 @@ await check('blocked-data-images',async()=>{
 for(const [name,margin] of [['visible',0],['offscreen',9000]])await check(`content-visibility-${name}`,async()=>{
  const html=style=>`<div style="background:#eee"><div style="${style}background:#cdf"><p style="margin:16px 0">Text</p></div><b>End</b></div>`;
  try{
-  root.style.marginTop=`${margin}px`;root.innerHTML=html('content-visibility:auto;contain-intrinsic-size:100px 50px;');await settle();const before=root.outerHTML,image=await shoot();
+  root.style.marginTop=`${margin}px`;root.innerHTML=html('content-visibility:auto;contain-intrinsic-size:100px 50px;');await rendered(!margin);const before=root.outerHTML,image=await shoot();
   expect(root.outerHTML===before,'source changed');
   root.innerHTML=html(`display:flow-root;${margin?'height:50px;':''}`);const count=different(image,await shoot());expect(count===0,`${count} pixels differ`);
  }finally{root.style.marginTop='';}
@@ -183,7 +189,7 @@ for(const [name,parts] of Object.entries({'image-text':['U',' ab'],'text-image':
 await check('generated-mix-limit',async()=>{
  // About 1 MB of incompressible pixels, repeated beyond the inline image limit.
  const noise=document.createElement('canvas');noise.width=noise.height=600;const c=noise.getContext('2d'),pixels=c.createImageData(600,600);let seed=1;for(let i=0;i<pixels.data.length;i++)pixels.data[i]=i%4===3?255:(seed=seed*16807%2147483647)&255;c.putImageData(pixels,0,0);
- rules.textContent=`.p::before{content:"a" url(${noise.toDataURL()})}`;root.innerHTML='<div class="p"></div>'.repeat(120);const found=await code(()=>shoot());expect(found==='OUTPUT_LIMIT',found);
+ rules.textContent=`.p::before{content:"a" url(${noise.toDataURL()})}`;root.innerHTML='<div class="p"></div>'.repeat(120);const found=await code(()=>shoot({timeoutMs:60_000}));expect(found==='OUTPUT_LIMIT',found);
 });
 await check('generated-mix-counter',async()=>{
  for(const content of [`url(${picture}) counter(x)`,`counter(x) url(${picture})`,`open-quote url(${picture})`,`"a" counter(x) url(${picture})`]){
@@ -194,9 +200,9 @@ await check('generated-mix-counter',async()=>{
 
 await check('outline-source-unchanged',async()=>{
  let changed=0;const watch=new MutationObserver(list=>{changed+=list.filter(({attributeName})=>attributeName==='style').length;});
- rules.textContent='';root.innerHTML='<div style="background:#cdf">Text</div>';const plain=await shoot();
+ rules.textContent='';root.innerHTML='<div style="background:#cdf"><span>Text</span></div>';const plain=await shoot();
  try{for(const style of ['','content-visibility:auto']){
-  root.innerHTML=`<div style="background:#cdf;outline:4px solid red;${style}">Text</div>`;await settle();const target=root.firstChild;watch.observe(target,{attributes:true,subtree:true});
+  root.innerHTML=`<div style="background:#cdf;outline:4px solid red;${style}"><span>Text</span></div>`;await rendered();const target=root.firstChild;watch.observe(target,{attributes:true,subtree:true});
   const snapshot=await capture(target);try{const {value}=await snapshot.toCanvas();expect(value.height===plain.height/(plain.width/target.getBoundingClientRect().width),`height ${value.height}`);value.width=value.height=0;}finally{snapshot.dispose();}
   changed+=watch.takeRecords().length;watch.disconnect();expect(!changed,`${changed} style changes`);
  }}finally{watch.disconnect();}
@@ -223,8 +229,18 @@ await check('long-source-abort',async()=>{
  document.createElement=function(...args){const value=create.apply(this,args);if(args[0]==='canvas')made.push(value);return value;};
  CanvasRenderingContext2D.prototype.drawImage=function(...args){const value=draw.apply(this,args);if(args[0] instanceof HTMLCanvasElement&&++draws===2)control.abort();return value;};
  try{const found=await code(()=>snapshot.toCanvas({size:{kind:'scale',value:.3},signal:control.signal}));if(!draws&&found==='none')return;// Some engine paths draw the SVG at its final size without parts.
-  expect(found==='ABORTED'&&draws===2,`${found} after ${draws}`);await settle();expect(made.length&&made.every(canvas=>!canvas.width&&!canvas.height),'canvas kept');}
+  expect(found==='ABORTED'&&draws===2,`${found} after ${draws}`);expect(made.length,'no canvas');await until(()=>made.every(canvas=>!canvas.width&&!canvas.height),'canvas kept');}
  finally{document.createElement=create;CanvasRenderingContext2D.prototype.drawImage=draw;snapshot.dispose();}
+});
+// A lost GPU context leaves a blank canvas without an exception. The event stands in for a real loss.
+for(const [name,losses,wanted] of [['once',1,'none'],['twice',9,'ENGINE_FAILED']])await check('context-lost-'+name,async()=>{
+ root.innerHTML='<div style="height:20px;background:#0a0"></div>';const snapshot=await capture(root),encode=HTMLCanvasElement.prototype.toBlob,used=[];
+ HTMLCanvasElement.prototype.toBlob=function(done,...args){used.push(this);if(used.length<=losses){this.getContext('2d').clearRect(0,0,this.width,this.height);this.dispatchEvent(new Event('contextlost'));}return encode.call(this,done,...args);};
+ try{
+  let blob;const found=await code(async()=>{blob=(await snapshot.toBlob()).value;});expect(found===wanted&&used.length===2,`${found} after ${used.length}`);
+  if(blob){const image=await createImageBitmap(blob),canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const context=canvas.getContext('2d');context.drawImage(image,0,0);const pixel=`${context.getImageData(5,5,1,1).data}`;image.close();canvas.width=canvas.height=0;expect(pixel==='0,170,0,255','blank image');}
+  await until(()=>used.every(canvas=>!canvas.width&&!canvas.height),'canvas kept');
+ }finally{HTMLCanvasElement.prototype.toBlob=encode;snapshot.dispose();}
 });
 await check('blocked-watermark',async()=>{
  const frame=document.createElement('iframe');

@@ -161,3 +161,51 @@ test('renderer allocation limits remain OUTPUT_LIMIT; unrelated failures remain 
  await assert.rejects(snapshot.toCanvas({size:{kind:'scale',value:.5}}),{code:'ENGINE_FAILED',stage:'output'});
  snapshot.dispose();
 });
+
+// Browsers report a lost GPU context only after the canvas has been read, or through an event.
+function losing(f,{drawn=[],encoded=[],event=false,onRender=()=>{}}){
+ const canvases=[];
+ f.renderer.render=async(_,op,plan)=>{
+  const index=canvases.length;let lost=Boolean(drawn[index]);
+  const canvas={...plan.outputSize,getContext:()=>event?{}:{isContextLost:()=>lost},toBlob(done,type){queueMicrotask(()=>{lost||=Boolean(encoded[index]);done(new Blob([String(index)],{type}));});}};
+  onRender(index,canvases);canvases.push(canvas);return canvas;
+ };
+ return canvases;
+}
+test('a lost GPU context is redrawn once per output and never returned',async()=>{
+ required();for(const [losses,output,wanted,draws] of [
+  [{encoded:[1]},'toBlob','1',2],[{drawn:[1]},'toBlob','1',2],[{encoded:[1,1]},'toBlob','ENGINE_FAILED',2],
+  [{drawn:[1],encoded:[0,1]},'toBlob','ENGINE_FAILED',2],[{encoded:[1],drawn:[0,1]},'toBlob','ENGINE_FAILED',2],
+  [{drawn:[1]},'toCanvas','canvas',2],[{drawn:[1,1]},'toCanvas','ENGINE_FAILED',2],[{encoded:[1],event:true},'toBlob','0',1],
+ ]){
+  const f=fixture(),canvases=losing(f,{...losses,onRender:(index,made)=>{if(index)assert.equal(made[index-1].width,0,'the lost canvas is released before the redraw');}});
+  const snapshot=await module.createCapturePipeline(f.stages)(f.source),label=JSON.stringify([losses,output]);
+  const found=await snapshot[output]().then(({value})=>output==='toBlob'?value.text():'canvas',error=>`${error.code}`);
+  assert.equal(found,wanted,label);assert.equal(canvases.length,draws,label);
+  await new Promise(setImmediate);assert.ok(canvases.every((canvas,index)=>canvas.width===0||found==='canvas'&&index===1),label);snapshot.dispose();
+ }
+});
+test('cancellation during the redraw keeps its code and releases every canvas',async()=>{
+ required();for(const [code,options,stop] of [['ABORTED',c=>({signal:c.signal}),(c)=>c.abort()],['DISPOSED',()=>({}),(_,s)=>s.dispose()],['TIMEOUT',()=>({timeoutMs:20}),()=>{const end=performance.now()+25;while(performance.now()<end);}]]){
+  const f=fixture(),control=new AbortController();let snapshot;const canvases=losing(f,{encoded:[1],onRender:index=>{if(index)stop(control,snapshot);}});
+  snapshot=await module.createCapturePipeline(f.stages)(f.source);
+  await assert.rejects(snapshot.toBlob(options(control)),{code,stage:'output'});await new Promise(setImmediate);
+  assert.equal(canvases.length,2);assert.ok(canvases.every(canvas=>canvas.width===0),code);snapshot.dispose();
+ }
+});
+test('cancellation during the second encoding keeps the canvas until the encoder returns',async()=>{
+ required();for(const [code,options,stop] of [['ABORTED',c=>({signal:c.signal}),c=>c.abort()],['DISPOSED',()=>({}),(_,s)=>s.dispose()],['TIMEOUT',()=>({timeoutMs:20}),()=>{}]]){
+  const f=fixture(),control=new AbortController(),entered=deferred(),canvases=losing(f,{encoded:[1]}),render=f.renderer.render;let finish;
+  f.renderer.render=async(...args)=>{const canvas=await render(...args);if(canvases.length===2)canvas.toBlob=(done,type)=>{finish=()=>done(new Blob(['1'],{type}));entered.resolve();};return canvas;};
+  const snapshot=await module.createCapturePipeline(f.stages)(f.source),rejected=assert.rejects(snapshot.toBlob(options(control)),{code,stage:'output'});
+  await entered.promise;stop(control,snapshot);await rejected;await new Promise(setImmediate);assert.equal(canvases[0].width,0);assert.equal(canvases[1].width,24,code);
+  finish();await new Promise(setImmediate);assert.equal(canvases[1].width,0,code);snapshot.dispose();
+ }
+});
+test('a canvas inherits a loss of the canvas it was drawn from, also a later one',async()=>{
+ const {contextLost,inheritLoss,watchContext}=await import('../../dist/output/context-loss.js');
+ const make=()=>watchContext(Object.assign(new EventTarget(),{getContext:()=>({})}));
+ for(const late of [false,true]){const source=make(),canvas=make(),lose=()=>source.dispatchEvent(new Event('contextlost'));
+  if(!late)lose();inheritLoss(canvas,source);assert.equal(contextLost(canvas),!late);if(late)lose();assert.equal(contextLost(canvas),true);}
+ let state=false;const quiet={getContext:()=>({isContextLost:()=>state})},copy=make();inheritLoss(copy,quiet);assert.equal(contextLost(copy),false);state=true;assert.equal(contextLost(copy),true,'a state change without an event');
+});

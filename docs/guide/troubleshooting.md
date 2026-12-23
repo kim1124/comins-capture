@@ -21,7 +21,7 @@
 | TIMEOUT | 준비·자원·출력 처리 지연 | 원인을 먼저 확인하고 필요 시 호출 timeoutMs 조정 |
 | BUSY | 같은 document의 동시 capture 또는 같은 snapshot의 동시 출력 | 각 작업을 await. 취소를 무시한 이전 작업도 완료될 때까지 대기 |
 | DISPOSED | 해제한 snapshot 사용 | 새 capture로 snapshot 생성 |
-| ENGINE_FAILED | 엔진 직렬화 등 내부 실패 | 최소 정적 fixture·브라우저 버전·code/stage를 정리해 저장소 변경 요청 |
+| ENGINE_FAILED | 엔진 직렬화 등 내부 실패, 다시 그려도 브라우저의 GPU 연결이 끊긴 경우 | GPU 연결이 끊긴 경우에는 다시 출력하고, 그 밖에는 최소 정적 fixture·브라우저 버전·code/stage를 정리해 저장소 변경 요청 |
 
 ## 다운로드·배율·파일 형식
 

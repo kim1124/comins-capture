@@ -48,7 +48,7 @@ and cancels output; it does not revoke application-created Blob URLs.
 | TIMEOUT | Investigate slow preparation/resources/output before increasing timeout |
 | BUSY | Await the previous operation, including cancellation-ignoring work |
 | DISPOSED | Create a new snapshot |
-| ENGINE_FAILED | Reproduce with a minimal static fixture |
+| ENGINE_FAILED | Reproduce with a minimal static fixture; also reported when the browser loses its GPU context again after one redraw, in which case try the output again |
 
 CaptureError exposes code, prepare/capture/output stage, and a read-only
 diagnostics array with the same information. It does not retain source DOM, full
