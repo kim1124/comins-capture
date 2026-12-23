@@ -45,15 +45,18 @@ function outsideClip(value,clip,background){
  for(let y=0;y<value.height;y++)for(let x=0;x<value.width;x++){if(x>=clip.x&&x<clip.x+clip.width&&y>=clip.y&&y<clip.y+clip.height)continue;inspected++;const offset=(y*value.width+x)*4;if(background?pixels.slice(offset,offset+4).some(v=>v!==255):pixels[offset+3]!==0)unexpected++;}
  return {inspectedPixels:inspected,unexpectedPixels:unexpected,expected:background?'RGBA 255,255,255,255':'alpha 0'};
 }
+// toCanvas() ends with a one-pixel copy that shows a lost GPU context. It is counted apart from the drawing.
 async function tracked(work,{fault,controller}={}){
- const create=document.createElement,draw=CanvasRenderingContext2D.prototype.drawImage,allocated=[],draws=[];
+ const create=document.createElement,draw=CanvasRenderingContext2D.prototype.drawImage,allocated=[],draws=[],copies=new Set();
  document.createElement=function(...args){const value=create.apply(this,args);if(args[0]==='canvas')allocated.push(value);return value;};
  CanvasRenderingContext2D.prototype.drawImage=function(...args){
-  if(args[0] instanceof HTMLCanvasElement){draws.push({source:{width:args[0].width,height:args[0].height},arguments:args.slice(1)});if(fault==='final-draw')throw Error('authored-final-draw-failure');}
+  if(args[0] instanceof HTMLCanvasElement&&this.canvas.width===1&&this.canvas.height===1)copies.add(this.canvas);
+  else if(args[0] instanceof HTMLCanvasElement){draws.push({source:{width:args[0].width,height:args[0].height},arguments:args.slice(1)});if(fault==='final-draw')throw Error('authored-final-draw-failure');}
   const result=draw.apply(this,args);if(fault==='source-draw-abort'&&(args[0] instanceof HTMLImageElement||args[0] instanceof ImageBitmap))controller.abort();return result;
  };
- try{return {value:await work(),allocated,draws};}
- catch(error){return {error,allocated,draws};}
+ const drawn=()=>allocated.filter(value=>!copies.has(value));
+ try{const value=await work();if(copies.size>1||[...copies].some(copy=>copy.width||copy.height))throw Error('One-pixel copy retained');return {value,allocated:drawn(),draws};}
+ catch(error){return {error,allocated:drawn(),draws};}
  finally{document.createElement=create;CanvasRenderingContext2D.prototype.drawImage=draw;}
 }
 async function check(name,work){const row={name,status:'failed'};try{Object.assign(row,await work());row.status='pass';}catch(error){row.error=error.code??error.message;}results.push(row);}

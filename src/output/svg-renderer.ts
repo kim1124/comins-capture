@@ -52,11 +52,11 @@ function directHtmlWrapper(root:Element,zoomSupported:boolean):HTMLElement|undef
 }
 type Context=import('../engine/contract.js').OperationContext;
 /** Decodes one composed output and draws it at the origin with shadows where the source has them. */
-async function paintSvg(canvas:HTMLCanvasElement,output:VerifiedSvg,plan:LayoutPlan,doc:Document,context:Context,shadows:ShadowMode):Promise<void> {
+async function paintSvg(canvas:HTMLCanvasElement,output:VerifiedSvg,plan:LayoutPlan,doc:Document,context:Context,shadows:ShadowMode,beforeReset?:()=>void):Promise<void> {
  const view=doc.defaultView!,image=new view.Image();
  try{
   image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(compose(output,plan,doc,null,shadows));
-  await decodeImage(image,view,context,'output');context.checkpoint();
+  await decodeImage(image,view,context,'output');context.checkpoint();beforeReset?.();
   canvas.width=plan.outputSize.width;canvas.height=plan.outputSize.height;
   const ctx=canvas.getContext('2d');if(!ctx)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');
   if(shadows!=='bitmap')ctx.drawImage(image,0,0);
@@ -216,7 +216,7 @@ export function createSvgRenderer(doc:Document):SvgRenderer {
      for(const tile of tiles){
       const area={x:0,y:0,width:tile.source.width,height:tile.source.height},whole=tiles.length===1&&fitsCanvas(sourceSize);
       const full=whole?{x:0,y:0,...output.sourceSize}:area;
-      await paintSvg(source,output,{outputSize:{width:area.width,height:area.height},cropRect:whole?full:tile.source,clipRect:full,drawRect:full,contentRect:full,scaleX:1,scaleY:1,unit:'px',background:null},doc,context,shadows);
+      await paintSvg(source,output,{outputSize:{width:area.width,height:area.height},cropRect:whole?full:tile.source,clipRect:full,drawRect:full,contentRect:full,scaleX:1,scaleY:1,unit:'px',background:null},doc,context,shadows,()=>{if(canvas)inheritLoss(canvas,source);});
       if(!canvas){canvas=watchContext(doc.createElement('canvas'));canvas.width=plan.outputSize.width;canvas.height=plan.outputSize.height;}
       const ctx=canvas.getContext('2d');if(!ctx)throw new CaptureError('UNSUPPORTED_ENVIRONMENT','output');
       if(plan.background&&tile===tiles[0]){ctx.fillStyle=plan.background;ctx.fillRect(0,0,canvas.width,canvas.height);}
@@ -228,8 +228,9 @@ export function createSvgRenderer(doc:Document):SvgRenderer {
        ctx.drawImage(source,x-tile.source.x,y-tile.source.y,width,height,plan.drawRect.x+(x-crop.x)*plan.scaleX,plan.drawRect.y+(y-crop.y)*plan.scaleY,width*plan.scaleX,height*plan.scaleY);
       }
       ctx.restore();
+      // The next part resets the source canvas, which can hide its loss. It is checked again right before that.
+      inheritLoss(canvas,source);
      }
-     inheritLoss(canvas!,source);
      if(watermark)await paintWatermark(canvas!,watermark,plan,doc,context);context.checkpoint();return canvas!;
     }catch(error){if(canvas){canvas.width=0;canvas.height=0;}throw error;}
     finally{source.width=0;source.height=0;}

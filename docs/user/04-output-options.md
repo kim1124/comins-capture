@@ -120,9 +120,9 @@ Canvases and application-created Blob URLs.
 
 If the browser loses its GPU context during output, a Canvas turns blank without an error.
 Where the browser supports `isContextLost()` on the 2D context or the `contextlost` event on the
-Canvas, `toBlob()` checks for this after encoding. Each output is drawn again at most once, whether the
-loss shows while drawing or after encoding; another loss is ENGINE_FAILED. A Canvas from
-`toCanvas()` can show the loss only after it is returned. Listen for `contextlost` as soon as you receive it,
+Canvas, `toBlob()` checks for this after encoding and `toCanvas()` checks after the drawing has finished.
+Each output is drawn again at most once, whether the loss shows while drawing or after encoding; another
+loss is ENGINE_FAILED. A Canvas from `toCanvas()` can still be lost after it is returned. Listen for `contextlost` as soon as you receive it,
 also check `isContextLost()` on its 2D context after you encode it, and run the output again if needed.
 
 ## Limited SVG shrinking text preservation

@@ -201,8 +201,8 @@ await check('generated-mix-counter',async()=>{
 await check('outline-source-unchanged',async()=>{
  let changed=0;const watch=new MutationObserver(list=>{changed+=list.filter(({attributeName})=>attributeName==='style').length;});
  rules.textContent='';root.innerHTML='<div style="background:#cdf"><span>Text</span></div>';const plain=await shoot();
- try{for(const style of ['','content-visibility:auto']){
-  root.innerHTML=`<div style="background:#cdf;outline:4px solid red;${style}"><span>Text</span></div>`;await rendered();const target=root.firstChild;watch.observe(target,{attributes:true,subtree:true});
+ try{for(const [style,text] of [['','Text'],['','<span>Text</span>'],['content-visibility:auto','<span>Text</span>']]){
+  root.innerHTML=`<div style="background:#cdf;outline:4px solid red;${style}">${text}</div>`;await rendered();const target=root.firstChild;watch.observe(target,{attributes:true,subtree:true});
   const snapshot=await capture(target);try{const {value}=await snapshot.toCanvas();expect(value.height===plain.height/(plain.width/target.getBoundingClientRect().width),`height ${value.height}`);value.width=value.height=0;}finally{snapshot.dispose();}
   changed+=watch.takeRecords().length;watch.disconnect();expect(!changed,`${changed} style changes`);
  }}finally{watch.disconnect();}
@@ -227,7 +227,7 @@ await check('long-source-extreme',async()=>{
 await check('long-source-abort',async()=>{
  root.style.cssText='position:relative;width:200px';root.innerHTML=bands(20000);const snapshot=await capture(root),create=document.createElement,made=[],control=new AbortController(),draw=CanvasRenderingContext2D.prototype.drawImage;let draws=0;
  document.createElement=function(...args){const value=create.apply(this,args);if(args[0]==='canvas')made.push(value);return value;};
- CanvasRenderingContext2D.prototype.drawImage=function(...args){const value=draw.apply(this,args);if(args[0] instanceof HTMLCanvasElement&&++draws===2)control.abort();return value;};
+ CanvasRenderingContext2D.prototype.drawImage=function(...args){const value=draw.apply(this,args);if(args[0] instanceof HTMLCanvasElement&&this.canvas.width>1&&++draws===2)control.abort();return value;};
  try{const found=await code(()=>snapshot.toCanvas({size:{kind:'scale',value:.3},signal:control.signal}));if(!draws&&found==='none')return;// Some engine paths draw the SVG at its final size without parts.
   expect(found==='ABORTED'&&draws===2,`${found} after ${draws}`);expect(made.length,'no canvas');await until(()=>made.every(canvas=>!canvas.width&&!canvas.height),'canvas kept');}
  finally{document.createElement=create;CanvasRenderingContext2D.prototype.drawImage=draw;snapshot.dispose();}
@@ -241,6 +241,32 @@ for(const [name,losses,wanted] of [['once',1,'none'],['twice',9,'ENGINE_FAILED']
   if(blob){const image=await createImageBitmap(blob),canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const context=canvas.getContext('2d');context.drawImage(image,0,0);const pixel=`${context.getImageData(5,5,1,1).data}`;image.close();canvas.width=canvas.height=0;expect(pixel==='0,170,0,255','blank image');}
   await until(()=>used.every(canvas=>!canvas.width&&!canvas.height),'canvas kept');
  }finally{HTMLCanvasElement.prototype.toBlob=encode;snapshot.dispose();}
+});
+// toCanvas() finishes drawing by encoding a one-pixel copy, and a loss during the drawing shows only then.
+for(const stop of [false,true])await check(`context-lost-canvas${stop?'-abort':''}`,async()=>{
+ root.innerHTML='<div style="height:20px;background:#0a0"></div>';const snapshot=await capture(root),{drawImage:draw}=CanvasRenderingContext2D.prototype,{toBlob:encode}=HTMLCanvasElement.prototype,control=new AbortController();let first,copy;
+ CanvasRenderingContext2D.prototype.drawImage=function(...args){if(this.canvas.width===1&&this.canvas.height===1&&!copy){first=args[0];copy=this.canvas;}return draw.apply(this,args);};
+ HTMLCanvasElement.prototype.toBlob=function(done,...args){return encode.call(this,blob=>{if(this===copy){if(stop)control.abort();else first.dispatchEvent(new Event('contextlost'));}done(blob);},...args);};
+ try{
+  let value;const found=await code(async()=>{({value}=await snapshot.toCanvas({signal:control.signal}));});
+  expect(first&&found===(stop?'ABORTED':'none')&&value!==first,`${found}, lost canvas returned`);if(value){expect(value.width>1,'empty canvas');value.width=value.height=0;}
+  await until(()=>!first.width&&!copy.width,'canvas kept');
+ }finally{CanvasRenderingContext2D.prototype.drawImage=draw;HTMLCanvasElement.prototype.toBlob=encode;snapshot.dispose();}
+});
+// Every part reuses one source canvas. Resetting it for the next part also resets a loss that no event reported.
+for(const late of [false,true])await check(`context-lost-part${late?'-late':''}`,async()=>{
+ root.innerHTML='<div style="height:20000px;background:#0a0"></div>';const snapshot=await capture(root),draw=CanvasRenderingContext2D.prototype.drawImage;
+ // Cropping makes every engine path draw the source in parts.
+ const options={size:{kind:'scale',value:.3},crop:{x:0,y:0,width:20,height:19000}};let parts=0,lose=0;
+ CanvasRenderingContext2D.prototype.drawImage=function(...args){
+  const value=draw.apply(this,args),source=args[0];
+  if(!(source instanceof HTMLCanvasElement))delete this.isContextLost;
+  else if(this.canvas.width>1&&++parts===lose){let lost=!late;queueMicrotask(()=>{lost=true;});source.getContext('2d').isContextLost=()=>lost;}
+  return value;};
+ try{
+  await snapshot.toBlob(options);const all=parts;expect(all>1,`${all} parts`);
+  for(lose=1;lose<=all;lose++){parts=0;await snapshot.toBlob(options);expect(parts===all*2,`part ${lose}: ${parts} of ${all*2}`);}
+ }finally{CanvasRenderingContext2D.prototype.drawImage=draw;snapshot.dispose();}
 });
 await check('blocked-watermark',async()=>{
  const frame=document.createElement('iframe');

@@ -11,7 +11,7 @@ stylesheet.
 
 | Environment | Result |
 | --- | --- |
-| Native Safari 27.3 (macOS 27.3, DPR 2) | 11 regression suites, 15 resource checks and 7 automatic visual checks passed. In the twelfth suite, 4 of 75 cases, all about `content-visibility`, failed while the screen was locked and await a recheck with it unlocked |
+| Native Safari 27.3 (macOS 27.3, DPR 2) | 11 regression suites, 15 resource checks and 7 automatic visual checks passed. In the twelfth suite, 4 of 79 cases, all about `content-visibility`, failed while the screen was locked and await a recheck with it unlocked |
 | Installed Chrome 159.0.8154.113 (headless, DPR 1 and 2) | 12 regression suites passed |
 | Playwright WebKit 27.2 (DPR 1 and 2) | 12 regression suites passed; not a substitute for native Safari |
 | Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 12 suites passed |

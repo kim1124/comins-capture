@@ -1,4 +1,4 @@
-import {contextLost} from '../output/context-loss.js';
+import {contextLost,finishDrawing} from '../output/context-loss.js';
 import {normalizeWatermark,type PreparedWatermark} from '../output/watermark.js';
 import {planLayout,type LayoutPlan,type LayoutOptions,type RasterSize,type SvgSize} from '../geometry/layout.js';
 import type { SvgRenderer, VerifiedSvg } from '../engine/contract.js';
@@ -79,7 +79,7 @@ export function createSnapshot(artifact: VerifiedSvg, engine: SvgRenderer, meta:
   };
   const outputMeta=(mime:string|null,plan:LayoutPlan,crop:boolean,watermark?:PreparedWatermark|null):OutputMeta=>Object.freeze({...meta,...plan.outputSize,mime,unit:plan.unit,contentRect:plan.contentRect,...(crop?{cropRect:plan.cropRect}:{}),...(watermark?{watermarkRect:watermark.box}:{})});
   const serialize=(plan:LayoutPlan,watermark?:PreparedWatermark|null)=>owned!.engine.serialize(owned!.artifact,plan,watermark);
-  async function raster(op:ManagedOperation,plan:LayoutPlan,watermark?:PreparedWatermark|null,redraw={used:false}):Promise<HTMLCanvasElement> {
+  async function raster(op:ManagedOperation,plan:LayoutPlan,watermark?:PreparedWatermark|null,redraw={used:false},finish=false):Promise<HTMLCanvasElement> {
     const area=plan.outputSize;
     if(![area.width,area.height].every(n=>Number.isSafeInteger(n)&&n>0&&n<=8192)||area.width*area.height>32_000_000)
       throw new CaptureError('OUTPUT_LIMIT','output');
@@ -89,6 +89,7 @@ export function createSnapshot(artifact: VerifiedSvg, engine: SvgRenderer, meta:
       try { canvas=await op.wait(()=>owned!.engine.render(owned!.artifact,op,plan,watermark),discardCanvas); }
       catch(error) {op.checkpoint();if(error instanceof CaptureError&&['OUTPUT_LIMIT','UNSUPPORTED_ENVIRONMENT'].includes(error.code))throw error;throw new CaptureError('ENGINE_FAILED','output');}
       if(canvas.width!==area.width||canvas.height!==area.height){discardCanvas(canvas);throw new CaptureError('OUTPUT_MISMATCH','output');}
+      if(finish)try{await op.wait(()=>finishDrawing(canvas));}catch(error){discardCanvas(canvas);throw error;}
       if(!contextLost(canvas))return canvas;
       discardCanvas(canvas);if(redraw.used)throw new CaptureError('ENGINE_FAILED','output');redraw.used=true;
     }
@@ -134,7 +135,7 @@ export function createSnapshot(artifact: VerifiedSvg, engine: SvgRenderer, meta:
     async toCanvas(options:RasterOptions={}) {
       checkOptions(options,['signal','timeoutMs','watermark',...layoutKeys]);
       const layout=layoutOptions(options),plan=planLayout(source,layout,'raster',meta.capturedDpr),mark=normalizeWatermark(options.watermark),crop=layout.crop!==undefined;
-      return output(options,op=>withWatermark(mark,plan,op,async watermark=>({value:await raster(op,plan,watermark),meta:outputMeta(null,plan,crop,watermark)})),discardCanvas);
+      return output(options,op=>withWatermark(mark,plan,op,async watermark=>({value:await raster(op,plan,watermark,undefined,true),meta:outputMeta(null,plan,crop,watermark)})),discardCanvas);
     },
     async toBlob(options:BlobOptions={}) {
       checkOptions(options,['signal','timeoutMs','format','quality','watermark',...layoutKeys]);const {format,mime,quality}=blobFormat(options);
