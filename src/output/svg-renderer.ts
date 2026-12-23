@@ -233,7 +233,11 @@ export function createSvgRenderer(doc:Document):SvgRenderer {
      }
      if(watermark)await paintWatermark(canvas!,watermark,plan,doc,context);context.checkpoint();return canvas!;
     }catch(error){if(canvas){canvas.width=0;canvas.height=0;}throw error;}
-    finally{source.width=0;source.height=0;}
+    finally{
+     // A loss can show while the watermark loads, and releasing the source hides it.
+     if(canvas)inheritLoss(canvas,source);
+     source.width=0;source.height=0;
+    }
    }
    const shadows=await shadowsFor(output.svg,view);context.checkpoint();
    const canvas=watchContext(doc.createElement('canvas'));

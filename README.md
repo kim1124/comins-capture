@@ -131,11 +131,11 @@ defaults and clears results. `node examples/geometry.mjs` runs without a DOM.
 
 ## Browser support and limits
 
-Version 0.0.3 passed 12 authored regression suites in installed Chrome 159 and
-Playwright WebKit 27.2 at DPR 1 and 2. Playwright Chromium 156 passed the same
-suites except one exact-pixel comparison of an integer crop. Native Safari 27.3
-passed all 12 suites at DPR 2. These results do not establish support for every
-browser or stylesheet. See
+Version 0.0.3 passed 12 authored regression suites in installed Chrome 159 at
+DPR 1 and 2 and in native Safari 27.3.1 at DPR 2. Before the last changes for a
+lost GPU connection, Playwright WebKit 27.2 passed the same suites, and
+Playwright Chromium 156 passed all but one exact-pixel comparison of an integer
+crop. These results do not establish support for every browser or stylesheet. See
 [the support guide](docs/user/08-browser-support.md) for the scope and open items.
 
 - Shrinking arbitrary HTML as SVG can change its layout, and WebKit can misdraw

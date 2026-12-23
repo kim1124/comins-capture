@@ -257,11 +257,15 @@ for(const stop of [false,true])await check(`context-lost-canvas${stop?'-abort':'
 for(const late of [false,true])await check(`context-lost-part${late?'-late':''}`,async()=>{
  root.innerHTML='<div style="height:20000px;background:#0a0"></div>';const snapshot=await capture(root),draw=CanvasRenderingContext2D.prototype.drawImage;
  // Cropping makes every engine path draw the source in parts.
- const options={size:{kind:'scale',value:.3},crop:{x:0,y:0,width:20,height:19000}};let parts=0,lose=0;
+ // A late loss of the last part can only show while the watermark loads.
+ const options={size:{kind:'scale',value:.3},crop:{x:0,y:0,width:20,height:19000},...(late?{watermark:{kind:'text',text:'W',fontSizeRatio:.5}}:{})},size=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,'width');let parts=0,lose=0;
  CanvasRenderingContext2D.prototype.drawImage=function(...args){
   const value=draw.apply(this,args),source=args[0];
   if(!(source instanceof HTMLCanvasElement))delete this.isContextLost;
-  else if(this.canvas.width>1&&++parts===lose){let lost=!late;queueMicrotask(()=>{lost=true;});source.getContext('2d').isContextLost=()=>lost;}
+  else if(this.canvas.width>1&&++parts===lose){
+   let lost=!late,reset=false;queueMicrotask(()=>{lost=!reset;});source.getContext('2d').isContextLost=()=>lost;
+   Object.defineProperty(source,'width',{configurable:true,get(){return size.get.call(this);},set(value){reset=true;lost=false;delete this.width;this.width=value;}});
+  }
   return value;};
  try{
   await snapshot.toBlob(options);const all=parts;expect(all>1,`${all} parts`);

@@ -6,17 +6,18 @@
 
 Version 0.0.3 adds raster crop, watermarks and restricted block exclusion, and
 fixes failed captures and wrong output in 0.0.2. The results below are for the
-final source on 2026-12-23. They do not establish support for every browser or
-stylesheet.
+final source on 2026-12-24 unless a row says otherwise. They do not establish
+support for every browser or stylesheet.
 
 | Environment | Result |
 | --- | --- |
-| Native Safari 27.3 (macOS 27.3, DPR 2) | All 12 regression suites, 15 resource checks and 7 automatic visual checks passed |
+| Native Safari 27.3.1 (macOS 27.3, DPR 2) | 12 regression suites passed. The 15 resource checks and 7 automatic visual checks passed in Safari 27.3 before the last source change |
 | Installed Chrome 159.0.8154.113 (headless, DPR 1 and 2) | 12 regression suites passed |
-| Playwright WebKit 27.2 (DPR 1 and 2) | 12 regression suites passed; not a substitute for native Safari |
-| Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 12 suites passed |
+| Playwright WebKit 27.2 (DPR 1 and 2) | 12 regression suites passed before the last source change; not a substitute for native Safari |
+| Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 12 suites passed. Not rerun after the last two changes for a lost GPU connection |
 
-- The Safari checks ran on a test copy that replaced `requestAnimationFrame` with a timer.
+- In Safari, 4 of the 12 suites and the resource and visual checks ran on a test
+  copy that replaced `requestAnimationFrame` with a timer.
 - The same integer-crop comparison also failed in Chromium 160 on 2026-12-20,
   differing in 9 channels by at most 4. The cause is unknown.
 - Human comparison of source and output was not performed on the final source.

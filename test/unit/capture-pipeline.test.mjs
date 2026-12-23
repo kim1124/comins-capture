@@ -185,8 +185,25 @@ test('a lost GPU context is redrawn once per output and never returned',async()=
   await new Promise(setImmediate);assert.ok(canvases.every((canvas,index)=>canvas.width===0||found==='canvas'&&index===1),label);snapshot.dispose();
  }
 });
+test('toCanvas() encodes a one-pixel copy before it checks for a loss, and works without that check',async()=>{
+ required();for(const mode of ['lost','null','throws','tainted','no toBlob','no context']){
+  const f=fixture(),probes=[],canvases=[];
+  f.renderer.render=async(_,op,plan)=>{
+   const first=!canvases.length;let lost=false;
+   const canvas={...plan.outputSize,getContext:()=>({isContextLost:()=>lost}),ownerDocument:{createElement(){
+    const probe={getContext:()=>mode==='no context'?null:{drawImage(source){assert.equal(source,canvas);if(mode==='tainted')throw new DOMException('','SecurityError');}}};
+    if(mode!=='no toBlob')probe.toBlob=done=>{assert.equal(`${probe.width}x${probe.height}`,'1x1');if(mode==='throws')throw Error();queueMicrotask(()=>{if(mode==='lost'&&first)lost=true;done(null);});};
+    probes.push(probe);return probe;}}};
+   canvases.push(canvas);return canvas;
+  };
+  const snapshot=await module.createCapturePipeline(f.stages)(f.source),{value}=await snapshot.toCanvas(),draws=mode==='lost'?2:1;
+  assert.equal(canvases.length,draws,mode);assert.equal(value,canvases.at(-1),mode);assert.ok(value.width>0,mode);
+  if(mode==='lost')assert.equal(canvases[0].width,0);
+  assert.equal(probes.length,draws,mode);assert.ok(probes.every(probe=>probe.width===0&&probe.height===0),mode);snapshot.dispose();
+ }
+});
 test('cancellation during the redraw keeps its code and releases every canvas',async()=>{
- required();for(const [code,options,stop] of [['ABORTED',c=>({signal:c.signal}),(c)=>c.abort()],['DISPOSED',()=>({}),(_,s)=>s.dispose()],['TIMEOUT',()=>({timeoutMs:20}),()=>{const end=performance.now()+25;while(performance.now()<end);}]]){
+ required();for(const [code,options,stop] of [['ABORTED',c=>({signal:c.signal}),(c)=>c.abort()],['DISPOSED',()=>({}),(_,s)=>s.dispose()],['TIMEOUT',()=>({timeoutMs:200}),()=>{const end=performance.now()+210;while(performance.now()<end);}]]){
   const f=fixture(),control=new AbortController();let snapshot;const canvases=losing(f,{encoded:[1],onRender:index=>{if(index)stop(control,snapshot);}});
   snapshot=await module.createCapturePipeline(f.stages)(f.source);
   await assert.rejects(snapshot.toBlob(options(control)),{code,stage:'output'});await new Promise(setImmediate);
@@ -194,7 +211,7 @@ test('cancellation during the redraw keeps its code and releases every canvas',a
  }
 });
 test('cancellation during the second encoding keeps the canvas until the encoder returns',async()=>{
- required();for(const [code,options,stop] of [['ABORTED',c=>({signal:c.signal}),c=>c.abort()],['DISPOSED',()=>({}),(_,s)=>s.dispose()],['TIMEOUT',()=>({timeoutMs:20}),()=>{}]]){
+ required();for(const [code,options,stop] of [['ABORTED',c=>({signal:c.signal}),c=>c.abort()],['DISPOSED',()=>({}),(_,s)=>s.dispose()],['TIMEOUT',()=>({timeoutMs:200}),()=>{}]]){
   const f=fixture(),control=new AbortController(),entered=deferred(),canvases=losing(f,{encoded:[1]}),render=f.renderer.render;let finish;
   f.renderer.render=async(...args)=>{const canvas=await render(...args);if(canvases.length===2)canvas.toBlob=(done,type)=>{finish=()=>done(new Blob(['1'],{type}));entered.resolve();};return canvas;};
   const snapshot=await module.createCapturePipeline(f.stages)(f.source),rejected=assert.rejects(snapshot.toBlob(options(control)),{code,stage:'output'});

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
+import path from 'node:path';
 import ts from 'typescript';
 test('package root imports without a browser or eager engine execution',async()=>{
  const api=await import('comins-capture');assert.equal(typeof api.paperSize,'function');assert.equal(typeof api.capture,'function');assert.equal(typeof api.CaptureError,'function');
@@ -25,19 +26,24 @@ test('installing the package adds no other packages or Node version limits',asyn
 
 // 압축된 엔진 문자열의 import를 오인하지 않도록 구문 트리로 검사한다.
 function externalImports(name,text){
- const found=[];
+ const found=[],file=ts.createSourceFile(name,text,ts.ScriptTarget.ES2022,true);
+ const own=target=>ts.isStringLiteralLike(target)&&/^\.\.?\//.test(target.text)&&!path.posix.join(path.posix.dirname(name),target.text).startsWith('..');
+ for(const reference of file.typeReferenceDirectives)found.push(reference.fileName);
  (function visit(node){
   const target=(ts.isImportDeclaration(node)||ts.isExportDeclaration(node))?node.moduleSpecifier:
-   ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword?node.arguments[0]:
+   ts.isCallExpression(node)&&(node.expression.kind===ts.SyntaxKind.ImportKeyword||node.expression.getText()==='require')?node.arguments[0]:
+   ts.isExternalModuleReference(node)?node.expression:
+   ts.isModuleDeclaration(node)&&ts.isStringLiteral(node.name)?node.name:
    ts.isImportTypeNode(node)?node.argument.literal:undefined;
-  if(target&&!(ts.isStringLiteralLike(target)&&/^\.\.?\//.test(target.text)))found.push(target.getText());
+  if(target&&!own(target))found.push(target.getText());
   ts.forEachChild(node,visit);
- })(ts.createSourceFile(name,text,ts.ScriptTarget.ES2022,true));
+ })(file);
  return found;
 }
 test('distributed code imports only its own files',async()=>{
- assert.equal(externalImports('x.js',"import 'a';export * from 'b';import('c');import(d);import './e.js'").length,4);
- const files=(await readdir('dist',{recursive:true})).filter(f=>/\.(?:m?js|d\.ts)$/.test(f));assert.ok(files.length>20);
+ assert.equal(externalImports('x.js',"import 'a';export * from 'b';import('c');import(d);require('e');import '../f.js';import './g.js'").length,6);
+ assert.equal(externalImports('a/x.d.ts',"/// <reference types=\"a\" />\nimport type {B} from 'b';import C=require('c');declare module 'd'{}type E=import('e').E;type F=typeof import('f');type G=import('../g.js').G;").length,6);
+ const files=(await readdir('dist',{recursive:true})).filter(f=>/\.(?:[cm]?js|d\.[cm]?ts)$/.test(f));assert.ok(files.length>20);
  for(const file of files)assert.deepEqual(externalImports(file,await readFile(`dist/${file}`,'utf8')),[],file);
 });
 
