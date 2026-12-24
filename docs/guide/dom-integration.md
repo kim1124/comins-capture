@@ -13,11 +13,16 @@
 | 웹 폰트 | 접근 가능한 stylesheet의 font-face 선언과 해당 파일 바이트 필요 |
 | SVG 이미지 | 직접 정규화 미지원. resolver로 소비자가 검증한 지원 raster Blob을 제공해야 함 |
 | 폼 컨트롤·video·canvas·iframe·인라인 SVG·custom element·열린 Shadow DOM | UNSUPPORTED_CONTENT |
+| 허용 목록에 없는 요소(`picture`·`kbd`·`wbr`·`details` 등)와 `data-capture` 속성이 있는 요소 | UNSUPPORTED_CONTENT |
 | fixed/sticky·스크롤 이동·backdrop-filter·실행 중 animation | UNSUPPORTED_CONTENT |
 | 캡처 root의 transform/zoom·세로 쓰기 | UNSUPPORTED_CONTENT |
 | 조상의 확대·축소·회전·원근·zoom | UNSUPPORTED_CONTENT. 이동과 크기가 그대로인 반전·180도 회전은 허용하며, 출력에는 조상의 변환을 적용하지 않음 |
 | CSS 변수 | 계산된 값으로 처리. 관련 스크롤바 규칙에 남은 var()는 UNSUPPORTED_CONTENT |
+| `content-visibility:auto` | 0.0.3부터 표시된 그대로 캡처. 브라우저가 그리기를 건너뛴 요소는 자리 크기를 유지하므로, 내용이 더 크면 오류 없이 잘림. 전체가 필요하면 먼저 화면에 보이게 해야 함 |
+| `text-overflow`·`line-clamp`로 줄인 글자 | 줄인 그대로 캡처. 원본 글자 노드를 잠시 바꿨다가 되돌리므로 MutationObserver가 호출될 수 있고, 글자 선택은 유지함 |
 | 닫힌 Shadow DOM | 지원 밖. 플랫폼상 존재 감지 보장 불가 |
+
+허용하는 태그는 `div span p a b strong i em u s small sub sup br hr h1`~`h6` `header footer main section article aside nav address blockquote pre code ul ol li dl dt dd table caption colgroup col thead tbody tfoot tr td th img figure figcaption time mark abbr cite q del ins label`입니다. `style`·`script`·`link`·`meta`·`template`·`noscript`는 건너뜁니다.
 
 버튼·입력·저장 링크는 캡처 대상 밖에 둡니다. 레이아웃·이미지 decode·프레임워크 flush를 완료한 후 capture를 호출합니다. 준비 중 자원을 누락하거나 부분 성공을 반환하지 않습니다.
 

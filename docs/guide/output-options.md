@@ -84,7 +84,7 @@ const svg = await snapshot.toSvg({size:{kind:'paper',name:'A4'}});
 
 ## 한도·소유권
 
-각 Canvas는 한 변 8192 px·면적 32,000,000 px 이내입니다. 출력이 한도를 넘으면 OUTPUT_LIMIT이며 자동으로 줄이지 않습니다. 기존 direct foreignObject/XHTML div·CSS zoom 경로와, 원본보다 작은 영역을 crop하는 모든 래스터 경로에서 두 축 모두 1 이하이며 적어도 한 축이 1 미만인 래스터 출력은 원본을 배율1 Canvas로 확정한 뒤 축소합니다. 0.0.3부터 원본이 중간 Canvas 한도를 넘으면 최대 64조각으로 나눠 그립니다. 출력 1픽셀이 원본 약 8,000px 이상을 대표할 만큼 줄이면 최종 출력이 작아도 OUTPUT_LIMIT일 수 있고, 64조각으로 부족하면 OUTPUT_LIMIT입니다. 소수 원본 크기는 최종 source crop에 유지하고 임시 Canvas는 작업별 finally에서 해제합니다. 원본보다 작은 영역으로 crop하지 않는 reciprocal 경로·실효 배율1·확대는 유지합니다. SVG 축소는 아래 제한된 텍스트 보정을 적용하며, 일반 텍스트 전체의 줄 배치 보존을 보증하지 않습니다. 반환 Canvas와 소비자가 생성한 Blob URL은 소비자가 해제합니다.
+각 Canvas는 한 변 8192 px·면적 32,000,000 px 이내입니다. 출력이 한도를 넘으면 OUTPUT_LIMIT이며 자동으로 줄이지 않습니다. 기존 direct foreignObject/XHTML div·CSS zoom 경로와, 원본보다 작은 영역을 crop하는 모든 래스터 경로에서 두 축 모두 1 이하이며 적어도 한 축이 1 미만인 래스터 출력은 원본을 배율1 Canvas로 확정한 뒤 축소합니다. 0.0.3부터 원본이 중간 Canvas 한도를 넘으면 최대 64조각으로 나눠 그립니다. 출력 1픽셀이 한 방향으로 원본 약 8,000px 이상이나 면적 32,000,000px 이상을 대표할 만큼 줄이면 최종 출력이 작아도 OUTPUT_LIMIT일 수 있고, 64조각으로 부족하면 OUTPUT_LIMIT입니다. 소수 원본 크기는 최종 source crop에 유지하고 임시 Canvas는 작업별 finally에서 해제합니다. 원본보다 작은 영역으로 crop하지 않는 reciprocal 경로·실효 배율1·확대는 유지합니다. SVG 축소는 아래 제한된 텍스트 보정을 적용하며, 일반 텍스트 전체의 줄 배치 보존을 보증하지 않습니다. 반환 Canvas와 소비자가 생성한 Blob URL은 소비자가 해제합니다.
 
 출력 중 브라우저의 GPU 연결이 끊기면 Canvas가 오류 없이 비워집니다. 브라우저가 2D context의 `isContextLost()`나 Canvas의 `contextlost` 이벤트를 지원하면 `toBlob()`은 인코딩한 뒤, `toCanvas()`는 그리기가 끝난 뒤 이를 확인합니다. 그리는 중이나 인코딩한 뒤에 끊긴 것을 확인하면 출력 한 번에 최대 한 번만 다시 그리고, 또 끊기면 ENGINE_FAILED입니다. `toCanvas()`가 반환한 Canvas도 반환한 뒤에 끊길 수 있습니다. 반환 직후 `contextlost` 이벤트를 구독하고, 직접 인코딩한 뒤 2D context의 `isContextLost()`도 확인해 필요하면 다시 출력합니다.
 

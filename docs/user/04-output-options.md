@@ -111,7 +111,8 @@ raster path that crops to less than the full source, when both
 scales are at most 1 and at least one is below 1, the renderer fixes original
 layout into a 1× Canvas before shrinking. From 0.0.3, a source
 that exceeds these limits is drawn in up to 64 parts. OUTPUT_LIMIT can remain when one
-output pixel would stand for about 8000 source pixels or more, and remains when 64
+output pixel would stand for about 8000 source pixels or more along one side or for more
+than 32,000,000 source pixels in area, and remains when 64
 parts are not enough. The final source crop retains the true fractional
 dimensions; each operation clears its temporary Canvas in finally. Reciprocal
 rendering without such a crop and effective-scale-1/upscale output remain unchanged.

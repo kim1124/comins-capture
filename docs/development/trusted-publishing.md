@@ -38,6 +38,14 @@ prepare-session-stage job, `session-stage-provenance.mjs`, `stage-npm-session-pa
 
 0.0.2에서는 npm OIDC 교환이 실패했고 원인이 확정되지 않았습니다. 0.0.3은 main에 병합한 뒤 diagnose-oidc 모드로 교환 성공을 먼저 확인하고 stage 모드를 실행합니다. 교환이 다시 실패하면 stage를 실행하지 않습니다. verify-oidc-claims로 GitHub 쪽 값을 확인하고 npm의 trusted publisher 등록과 비교합니다.
 
+### stage 실행과 승인
+
+1. 실행 직전에 원격 main의 커밋이 승인받은 커밋인지 확인합니다. workflow는 버전과 브랜치만 검사하며 `f5a5223`부터 main의 버전이 0.0.3이므로, 최종 수정을 병합하기 전에도 stage가 시작될 수 있습니다. 이전 커밋의 실행을 다시 실행하지 않습니다.
+2. 게시할 커밋에서 CHANGELOG의 0.0.3 제목에 날짜가 있는지 확인합니다. pack한 뒤에는 고칠 수 없습니다.
+3. 결과가 `outcome:"success"`이고 `provenanceAutoEnabled:true`인지 확인합니다. `provenance_missing`이면 업로드는 됐지만 provenance가 없습니다. 승인하지 않고 유지관리자가 `npm stage reject <stage-id>`로 거부합니다.
+4. 결과가 `unknown`이거나 `sideEffects`가 `possible`이면 "Re-run failed jobs"를 누르지 않습니다. `npm stage list comins-capture`와 `npm stage view <stage-id>`로 업로드 여부를 확인한 뒤 다시 실행할지 정합니다.
+5. 승인 전에 `npm stage download <stage-id>`로 내려받은 파일의 SHA-256을 verify-and-pack job의 값과 비교합니다. 다르면 승인하지 않습니다.
+
 ## 게시 후 종료
 
 공개 registry의 정확한 버전·dist-tag·배포 bytes/integrity·게시자·서명/provenance·별도 공개 consumer 검증을 기록합니다. bootstrap에서 자동 provenance가 생겼다고 주장하지 않습니다. 미확인 closure 항목이 있으면 published로 남기며 closed로 표시하지 않습니다.

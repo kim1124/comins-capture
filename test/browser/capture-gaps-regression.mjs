@@ -75,6 +75,22 @@ await check('generated-3d-border',async()=>{
   `.p::before{content:"";display:block;box-sizing:border-box;width:60px;height:40px;color:#08f;border:8px ${style}}`);
 });
 
+// The engine once looked for generated content in the first 1,000 rules only.
+await check('many-rules',async()=>{
+ const style=document.createElement('style');document.head.append(style);
+ try{for(let i=0;i<1000;i++)style.sheet.insertRule(`.f${i}{color:red}`,i);style.sheet.insertRule('.p::before{content:"AB"}',1000);
+  root.innerHTML='<div class="p">x</div>';expect(/AB/.test((await shoot()).svg.replace(/<style[^]*?<\/style>/g,'')),'generated text missing');
+ }finally{style.remove();}
+});
+await check('ellipsis-selection',async()=>{
+ for(const style of ['white-space:nowrap;text-overflow:ellipsis','display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1']){
+  root.innerHTML=`<p style="width:60px;overflow:hidden;${style}">long long text here</p>`;const text=root.querySelector('p').firstChild;
+  getSelection().setBaseAndExtent(text,9,text,2);expect(/…/.test((await shoot()).svg),'not shortened');
+  expect(text.data==='long long text here'&&getSelection().toString()==='ng long'&&getSelection().anchorOffset===9,`selection "${getSelection()}"`);
+ }
+ getSelection().removeAllRanges();
+});
+
 // Plain boxes stand in for the shadows, so no reference depends on shadow painting.
 const box=(style,inner='')=>`<div style="position:relative;width:200px;height:160px;background:#fff"><div style="position:absolute;left:50px;top:40px;width:100px;height:60px;background:#00f;${style}">${inner}</div>`;
 const flat=(top,opacity=1)=>`<div style="position:relative;width:200px;height:160px;background:#fff"><div style="position:absolute;left:50px;top:40px;width:100px;height:80px;opacity:${opacity}"><div style="height:60px;background:#00f"></div><div style="height:20px;background:red"></div></div>`;
@@ -82,6 +98,13 @@ const drop='<i style="position:absolute;left:4px;top:4px;width:10px;height:10px;
 await check('shadow-opacity',()=>same(box('opacity:.5;box-shadow:0 20px 0 red')+'</div>',flat(0,.5)+'</div>',3));
 await check('shadow-opacity-child',()=>same(box('opacity:.5;background:none','<b style="display:block;height:60px;background:#00f;box-shadow:0 20px 0 red"></b>')+'</div>',flat(0,.5)+'</div>',3));
 await check('shadow-with-drop-shadow',()=>same(box('box-shadow:0 20px 0 red')+drop,flat()+dropFlat));
+// Safari keeps these colors as written, and ignores the transform that fits an uneven scale.
+for(const color of ['blue','oklch(0.6 0.2 260)','color(srgb 0 0 1)'])await check(`shadow-with-drop-shadow-${color.split('(')[0]}`,()=>same(box(`background:${color};box-shadow:0 20px 0 red`)+drop,(flat()+dropFlat).replaceAll('#00f',color)));
+for(const [width,height] of [[900,160],[200,640]])await check(`shadow-with-drop-shadow-${width}x${height}`,async()=>{
+ const size={size:{kind:'pixels',width,height},fit:'stretch'};rules.textContent='';
+ root.innerHTML=box('box-shadow:-10px 20px 0 red')+drop;const shot=await shoot({},size),at=(x,y)=>{const i=(Math.floor(y/160*shot.height)*shot.width+Math.floor(x/200*shot.width))*4;return Array.from(shot.data.slice(i,i+3)).join();};
+ for(const [x,y,color] of [[100,110,'255,0,0'],[45,110,'255,0,0'],[45,50,'255,255,255'],[100,30,'255,255,255'],[100,125,'255,255,255'],[155,80,'255,255,255']])expect(at(x,y)===color,`${x},${y} ${at(x,y)}`);
+});
 await check('shadow-opacity-absolute-child',async()=>{
  // A filter here would move the absolute child, which belongs to the outer box.
  const html=shadow=>`<div style="position:relative;width:200px;height:160px;background:#fff"><div style="margin:40px 0 0 50px;width:100px;height:60px;opacity:.5;${shadow}"><b style="position:absolute;left:0;top:0;width:20px;height:20px;background:#0a0"></b></div></div>`;
@@ -169,6 +192,23 @@ for(const [name,selector] of Object.entries({class:'.theme .box',type:'body .box
   // The narrow rule comes later but is less specific, so the wide one wins only with its own specificity.
   rules.textContent=`${selector}${kind}div${wide.replaceAll('21px','9px')}`;root.innerHTML=scrollers.replace('class="box"','class="box" data-kind="x"');const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
  }finally{document.body.className=old[0];delete document.body.dataset.text;if(old[1]===undefined)delete document.body.dataset.theme;else document.body.dataset.theme=old[1];}
+});
+for(const [name,[css,attributes]] of Object.entries({
+ 'escaped-id':[`.wrap #\\31 ${wide}`,'id="1"'],'escaped-simple':[`.md\\:w${wide}`,'data-x class="box md:w"'],'escaped-nested':[`#\\31 {.wrap &${wide}}`,'id="1"'],
+ 'top-level-nesting':[`& .box${wide}`,''],'long-list':[`.wrap .box::-webkit-scrollbar${',.unused-name .x::-webkit-scrollbar'.repeat(600)}{width:21px}`,'']}))await check('scrollbar-'+name,async()=>{
+ rules.textContent=css;root.innerHTML=scrollers.replace('class="box"',`class="box" ${attributes}`).replace(/class="box" data-x /,'');const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
+});
+await check('scrollbar-import-layer',async()=>{
+ // Without its layer the imported rule would win by specificity.
+ const url=URL.createObjectURL(new Blob([`div.box${wide.replace('21px','9px')}`],{type:'text/css'})),style=document.createElement('style');
+ try{
+  style.textContent=`@import url("${url}") layer(base);.box${wide}`;const loaded=new Promise(done=>{style.onload=done;});document.head.append(style);await loaded;
+  root.innerHTML=scrollers;const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
+ }finally{style.remove();URL.revokeObjectURL(url);}
+});
+await check('scrollbar-broad-rules',async()=>{
+ rules.textContent=Array.from({length:60},(_,i)=>`.wrap *:not(.n${i})::-webkit-scrollbar-thumb{border-radius:${i}px}`).join('');
+ root.innerHTML=scrollers.replace('</div>','<i></i>'.repeat(5000)+'</div>');(await capture(root)).dispose();
 });
 await check('scrollbar-outer-negated',async()=>{
  document.body.classList.add('theme');

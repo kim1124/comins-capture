@@ -11,18 +11,14 @@ support for every browser or stylesheet.
 
 | Environment | Result |
 | --- | --- |
-| Native Safari 27.3.1 (macOS 27.3, DPR 2) | 12 regression suites passed. The 15 resource checks and 7 automatic visual checks passed in Safari 27.3 before the last source change |
-| Installed Chrome 159.0.8154.113 (headless, DPR 1 and 2) | 12 regression suites passed |
-| Playwright WebKit 27.2 (DPR 1 and 2) | 12 regression suites passed before the last source change; not a substitute for native Safari |
-| Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 12 suites passed. Not rerun after the last two changes for a lost GPU connection |
+| Native Safari 27.3.1 (macOS 27.3, DPR 2) | 12 regression suites, 15 resource checks and 7 automatic visual checks passed |
+| Installed Chrome 159.0.8154.113 (headless, DPR 1 and 2) | 12 regression suites and 7 automatic visual checks passed. The 15 resource checks passed at DPR 2 |
+| Playwright WebKit 27.2 (DPR 1 and 2) | 12 regression suites passed on an earlier source from 2026-12-23; not a substitute for native Safari |
+| Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 12 suites passed. This is from an earlier source on 2026-12-23 and was not rerun after later changes |
 
-- In Safari, 4 of the 12 suites and the resource and visual checks ran on a test
-  copy that replaced `requestAnimationFrame` with a timer.
 - The same integer-crop comparison also failed in Chromium 160 on 2026-12-20,
   differing in 9 channels by at most 4. The cause is unknown.
 - Human comparison of source and output was not performed on the final source.
-  Installed Chrome ran only the 12 regression suites, not the resource or
-  automatic visual checks.
 - General SVG shrinking fidelity and WebKit shadow/clip defects when externally
   enlarging a whole SVG remain unresolved.
 - Edge, Firefox, physical mobile devices, low-end systems and long-duration
@@ -38,11 +34,12 @@ shadows when it draws an SVG on a canvas. Version 0.0.3 detects this and correct
 Canvas output. SVG output is not affected. These limits remain:
 
 - If the capture also contains a `drop-shadow()` filter, only plain shadows are
-  corrected. Inset shadows, shadows with a spread value, the `box-shadow` of elements
-  without an opaque background, and shadows of transformed elements can still be
-  reversed or missing.
+  corrected. A shadow list that contains an inset shadow or a spread value, the `box-shadow`
+  of elements without an opaque background, and shadows of transformed elements and their
+  descendants can still be reversed or missing. When `fit:'stretch'` scales width and height
+  differently, the blur can differ from the source.
 - In such a capture, the `box-shadow` of an element with its own `opacity` or a `filter`
-  other than `drop-shadow()` can be reversed. Inside a parent with `opacity` or `filter`,
+  other than a single `drop-shadow()` can be reversed. Inside a parent with `opacity` or `filter`,
   it can be missing.
 - The `box-shadow` of a translucent element can show through it when the correction
   would move its `position:absolute` descendants.
@@ -50,7 +47,7 @@ Canvas output. SVG output is not affected. These limits remain:
 Scrollbar styles are taken from top-level rules, nested rules, `@media` and
 `@supports` rules whose condition matches, and readable active `@import` sheets, and
 are serialized without the condition. Rules that match through ancestors outside the
-capture target also apply. Scrollbar rules inside `@layer`, `@container`, `@scope` or
+capture target also apply. Scrollbar rules inside `@layer` (including `@import … layer()`), `@container`, `@scope` or
 `adoptedStyleSheets` are omitted without an error.
 
 Large backgrounds can increase export time. In one comparison on 2026-12-15 with a

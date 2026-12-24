@@ -34,6 +34,20 @@ function combineContent(content:string,element:HTMLElement,prepared:PreparedDom,
     const child=element.ownerDocument.createElement('img');child.setAttribute('src',data);child.alt='';element.append(child);sizeImage(child,size);
   }
 }
+/**
+ * The engine shortens the source text of text-overflow and line-clamp boxes while it copies them, which
+ * collapses a selection inside. Returns a function that selects the same text again.
+ */
+function keepSelection(doc:Document):()=>void {
+  const selection=doc.getSelection();
+  if(!selection)return()=>{};
+  const {anchorNode,anchorOffset,focusNode,focusOffset}=selection;
+  return()=>{
+    // A selection in other nodes was made during the capture.
+    if(!anchorNode||!focusNode||selection.anchorNode!==anchorNode||selection.focusNode!==focusNode||selection.anchorOffset===anchorOffset&&selection.focusOffset===focusOffset)return;
+    try{selection.setBaseAndExtent(anchorNode,anchorOffset,focusNode,focusOffset);}catch{/* The page changed the text. */}
+  };
+}
 /** The engine serializes only. Its original image exporters are never retained. */
 export function createDomAdapter(prepared:PreparedDom):EngineAdapter {
   return {
@@ -44,6 +58,7 @@ export function createDomAdapter(prepared:PreparedDom):EngineAdapter {
       const session=prepared.session;let inlined=0;
       const inline=(data:string)=>{if((inlined+=data.length)>INLINE_IMAGE_LIMIT)throw new CaptureError('OUTPUT_LIMIT','capture');};
       // Preserve the exact prepared resource bytes expected by SVG verification.
+      const restoreSelection=keepSelection(source.ownerDocument);
       const result=await snapdom(source,{cache:false,invalidate:true,embedFonts:false,compress:false,dpr:1,scale:1,reconcile:false,
         plugins:[{name:'comins-prepared-dom',needs:'render',
           beforeClone(ctx){(ctx as unknown as {__comins:typeof session}).__comins=session;session.assertComplete();},
@@ -70,7 +85,7 @@ export function createDomAdapter(prepared:PreparedDom):EngineAdapter {
             }
           },beforeRender(){session.assertComplete();},afterRender(){session.assertComplete();},
         }],
-      });
+      }).finally(restoreSelection);
       session.assertComplete();context.checkpoint();
       if(result.warnings.some(w=>w.code!=='reconcile-risk'))throw new CaptureError('RESOURCE_UNVERIFIABLE','capture');
       if(!result.url.startsWith('data:image/svg+xml'))throw new CaptureError('ENGINE_FAILED','capture');

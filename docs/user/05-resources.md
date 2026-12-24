@@ -19,11 +19,20 @@ for every CSS property or element.
 | Web fonts | Readable font-face declarations and supported file bytes |
 | SVG image resources | Supply a consumer-validated raster Blob through resolve |
 | Forms, video, canvas, iframe, inline SVG, custom elements, open Shadow DOM | UNSUPPORTED_CONTENT |
+| Other elements outside the allowed tags (`picture`, `kbd`, `wbr`, `details` and so on), elements with a `data-capture` attribute | UNSUPPORTED_CONTENT |
 | fixed/sticky, moved scroll state, backdrop-filter, active animation | UNSUPPORTED_CONTENT |
 | Capture-root transform/zoom, vertical writing | UNSUPPORTED_CONTENT |
 | Ancestor scale, rotation, perspective or zoom | UNSUPPORTED_CONTENT; translation and size-preserving mirrors or half turns are allowed, but the output does not apply ancestor transforms |
 | CSS custom properties | Resolved values are captured; `var()` left in a related scrollbar rule is UNSUPPORTED_CONTENT |
+| `content-visibility:auto` | From 0.0.3, captured as displayed. An element that the browser has skipped keeps its placeholder size, so larger contents are clipped without an error. Scroll it into view first to capture all of it |
+| Text shortened by `text-overflow` or `line-clamp` | Captured as shortened. The source text nodes change briefly and are restored, so a MutationObserver can run; a text selection is kept |
 | Closed Shadow DOM | Unsupported; platform detection cannot be guaranteed |
+
+Allowed tags: `div span p a b strong i em u s small sub sup br hr h1`–`h6`
+`header footer main section article aside nav address blockquote pre code ul ol li
+dl dt dd table caption colgroup col thead tbody tfoot tr td th img figure figcaption
+time mark abbr cite q del ins label`. `style`, `script`, `link`, `meta`, `template` and
+`noscript` are skipped.
 
 ## Element exclusion
 

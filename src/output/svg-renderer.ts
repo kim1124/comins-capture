@@ -102,8 +102,8 @@ function compose(output:VerifiedSvg,plan:LayoutPlan,doc:Document,watermark?:Prep
  const parsed=new view.DOMParser().parseFromString(output.svg,'image/svg+xml'),root=parsed.documentElement;
  if(parsed.querySelector('parsererror')||root.querySelectorAll('foreignObject').length!==1)throw new CaptureError('OUTPUT_MISMATCH','output');
  const node=(tag:string,attrs:Record<string,string|number>)=>{const n=parsed.createElementNS(SVG,tag);for(const [key,value] of Object.entries(attrs))n.setAttribute(key,String(value));return n;};
- if(shadows!=='direct')adjustShadows(root,shadows,view);
  const object=root.querySelector('foreignObject')!,wrapper=directHtmlWrapper(root,Boolean(view.CSS?.supports?.('zoom','2')));
+ if(shadows!=='direct'){const zoom=Math.max(plan.scaleX,plan.scaleY);adjustShadows(root,shadows,view,wrapper?{x:plan.scaleX/zoom,y:plan.scaleY/zoom}:undefined);}
  if(plan.unit==='px'&&output.svg.includes('data:image/'))prepareRasterImages(root,object,view);
  const direct=Boolean(wrapper);
  // Physical SVG scaling also displaces WebKit HTML clips. Compose this path in CSS pixels.

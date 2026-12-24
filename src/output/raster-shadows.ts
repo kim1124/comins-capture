@@ -40,20 +40,31 @@ async function testShadows(view:View):Promise<boolean|undefined> {
   const above=alpha(4)>127,below=alpha(20)>127;return above===below?undefined:above;
  }catch{return;}finally{image.removeAttribute('src');}
 }
-/** A shadow list with reversed vertical offsets, or undefined for inset or spread shadows. */
-export function reversedOffsets(value:string):string|undefined {
+/**
+ * A shadow list with reversed vertical offsets, or undefined for inset or spread shadows.
+ * Safari also ignores the transform that fits an uneven scale, so `scale` applies it to the offsets.
+ */
+export function reversedOffsets(value:string,scale:{x:number;y:number}={x:1,y:1}):string|undefined {
+ const scaled=(offset:string,by:number)=>by===1?offset:offset.replace(/^-?[\d.]+(?:e[+-]?\d+)?/i,number=>String(Number((Number(number)*by).toFixed(4))));
  const result:string[]=[];
  for(const shadow of splitTopLevel(value,',')){
   const parts=splitTopLevel(shadow.trim(),' '),lengths=parts.flatMap((part,index)=>/^-?(?:\d|\.\d)/.test(part)?[index]:[]);
   if(lengths.length<2||parts.some(part=>part.toLowerCase()==='inset')||lengths[3]!==undefined&&parseFloat(parts[lengths[3]]!)!==0)return;
-  const offset=parts[lengths[1]!]!;
+  const offset=scaled(parts[lengths[1]!]!,scale.y);
+  parts[lengths[0]!]=scaled(parts[lengths[0]!]!,scale.x);
   parts[lengths[1]!]=offset[0]==='-'?offset.slice(1):'-'+offset;result.push(parts.join(' '));
  }
  return result.join(',');
 }
-const opaque=(color:string)=>/^(?:rgb\([^,]+,[^,]+,[^,]+\)|#[\da-f]{3}|#[\da-f]{6})$/i.test(color.trim());
+/** Whether a color hides everything behind it. The browser reads it, because oklch() and others stay as written. */
+function opaque(color:string,view:View):boolean {
+ if(/currentcolor/i.test(color))return false;
+ const ctx=new view.OffscreenCanvas(1,1).getContext('2d',{willReadFrequently:true});if(!ctx)return false;
+ // An unknown color keeps the transparent one.
+ ctx.fillStyle='transparent';ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return ctx.getImageData(0,0,1,1).data[3]===255;
+}
 /** Adjusts the raster copy only. Reads the generated styles because the copy has no layout. */
-export function adjustShadows(root:Element,mode:ShadowMode,view:View):void {
+export function adjustShadows(root:Element,mode:ShadowMode,view:View,scale?:{x:number;y:number}):void {
  const classes=new Map<string,CSSStyleDeclaration>();
  for(const element of root.querySelectorAll('style')){
   const sheet=new view.CSSStyleSheet();sheet.replaceSync(element.textContent??'');
@@ -73,10 +84,10 @@ export function adjustShadows(root:Element,mode:ShadowMode,view:View):void {
   for(const element of elements){
    if(element.parentElement&&turned.has(element.parentElement)||['transform','rotate','scale'].some(name=>set(read(element,name)))){turned.add(element);continue;}
    const text=read(element,'text-shadow'),box=read(element,'box-shadow'),filter=read(element,'filter');
-   const textValue=/\d/.test(text)?reversedOffsets(text):undefined;
+   const textValue=/\d/.test(text)?reversedOffsets(text,scale):undefined;
    if(textValue)element.style.setProperty('text-shadow',textValue,'important');
    // Only an opaque box under no other effect was reversed exactly in Safari.
-   const boxValue=/\d/.test(box)&&opaque(read(element,'background-color'))&&['','1','initial'].includes(read(element,'opacity'))&&(!set(filter)||/^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(filter))?reversedOffsets(box):undefined;
+   const boxValue=/\d/.test(box)&&opaque(read(element,'background-color'),view)&&['','1','initial'].includes(read(element,'opacity'))&&(!set(filter)||/^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(filter))?reversedOffsets(box,scale):undefined;
    if(boxValue)element.style.setProperty('box-shadow',boxValue,'important');
   }
   return;
