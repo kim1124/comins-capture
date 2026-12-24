@@ -27,7 +27,7 @@
 - `content-visibility:auto` 요소를 캡처할 수 있습니다. 화면 밖이라 브라우저가 그리지 않은 요소는 자리 크기를 유지합니다.
 - 캡처 대상에 `outline`이 있으면 `SOURCE_CHANGED`로 실패하던 문제를 수정했습니다. 대상의 `outline`은 캡처 영역 밖이므로 출력에 나오지 않습니다.
 - `::before`·`::after`의 `content:url()` 이미지 크기가 원본과 다르던 문제, 이미지와 글자를 함께 쓰면 글자가 빠지던 문제를 수정했습니다. `counter()`처럼 문자열이 아닌 값과 이미지를 함께 쓰면 `UNSUPPORTED_CONTENT`로 거부합니다.
-- 스크롤바 규칙을 더 정확히 옮깁니다. `@supports` 안의 규칙, 중첩 규칙, 반복한 규칙, `[class="..."]` 규칙, `.dark .box`처럼 캡처 대상 밖의 조상에 의존하는 규칙, `.md\:w`처럼 역슬래시가 있는 selector, 최상위 `&`, doctype이 없는 문서의 class 대소문자가 해당합니다. `@import … layer()`로 불러온 규칙은 `@layer` 규칙과 같이 빠집니다.
+- 스크롤바 규칙을 더 정확히 옮깁니다. `@supports` 안의 규칙, 중첩 규칙, 반복한 규칙, `[class="..."]` 규칙, `.dark .box`처럼 캡처 대상 밖의 조상에 의존하는 규칙, `.md\:w`처럼 역슬래시가 있는 selector, 최상위 `&`, doctype이 없는 문서의 class 대소문자가 해당합니다. `@import … layer()`로 불러온 규칙은 같은 요소에 맞는 레이어 밖 규칙이 있으면 빠집니다.
 - 설치할 때 함께 받던 `@zumer/snapdom`을 개발용 의존성으로 옮겼습니다. 0.0.3에 새로 쓰는 `magic-bytes.js`도 개발용입니다. 두 코드는 라이선스 고지와 함께 패키지 안에 들어 있어 따로 설치되지 않습니다. `engines`의 Node.js 24 조건도 없앴습니다. 저장소를 빌드할 때는 계속 Node.js 24 이상이 필요합니다.
 - README를 설치·예제·한계 중심으로 줄이고 이전 버전의 시험 기록을 [검증 기록](https://github.com/kim1124/comins-capture/blob/main/docs/development/verification-history.md)으로 옮겼습니다.
 

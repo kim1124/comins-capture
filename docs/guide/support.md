@@ -24,7 +24,7 @@ Safari는 SVG를 Canvas에 그릴 때 `box-shadow`와 `text-shadow`의 위아래
 - 그런 캡처에서 요소 자신에 `opacity`나 `drop-shadow()` 하나가 아닌 `filter`가 있으면 `box-shadow`가 뒤집힐 수 있고, 부모에 `opacity`나 `filter`가 있으면 자식의 `box-shadow`가 나오지 않을 수 있습니다.
 - `position:absolute` 자손의 위치 기준이 달라지는 반투명 요소에서는 `box-shadow`가 요소 뒤로 비칠 수 있습니다.
 
-스크롤바 스타일은 최상위 규칙, 중첩 규칙, 조건이 맞는 `@media`·`@supports`, 읽을 수 있는 활성 `@import` 안의 규칙을 조건 없이 옮깁니다. 캡처 대상 밖의 조상에 의존하는 규칙도 맞는 요소에 적용합니다. `@layer`(`@import … layer()` 포함)·`@container`·`@scope`와 `adoptedStyleSheets` 안의 스크롤바 규칙은 오류 없이 빠집니다.
+스크롤바 스타일은 최상위 규칙, 중첩 규칙, 조건이 맞는 `@media`·`@supports`, 읽을 수 있는 활성 `@import` 안의 규칙을 조건 없이 옮깁니다. 캡처 대상 밖의 조상에 의존하는 규칙도 맞는 요소에 적용합니다. `@layer`·`@container`·`@scope`와 `adoptedStyleSheets` 안의 스크롤바 규칙은 오류 없이 빠집니다. `@import … layer()`로 불러온 규칙은 같은 요소의 같은 스크롤바 부분에 맞는 레이어 밖 규칙이 있을 때만 빠집니다.
 
 큰 배경 이미지는 출력 시간을 늘릴 수 있습니다. 2026-12-15에 16,000,000바이트 PNG 한 장으로 한 번씩 측정했을 때 래스터 출력용 임시 SVG의 데이터 URI 길이는 약 2,135만 자에서 4,268만 자로 늘었습니다. 출력 시간은 Chrome에서 367ms에서 661ms로, WebKit에서 277ms에서 488ms로 늘었습니다. 이 수치는 해당 입력의 측정값이며, 임시 SVG는 캡처 단계 SVG의 32,000,000자 한도와 별개입니다.
 

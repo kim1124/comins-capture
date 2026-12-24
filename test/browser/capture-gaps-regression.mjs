@@ -82,6 +82,10 @@ await check('many-rules',async()=>{
   root.innerHTML='<div class="p">x</div>';expect(/AB/.test((await shoot()).svg.replace(/<style[^]*?<\/style>/g,'')),'generated text missing');
  }finally{style.remove();}
 });
+// The engine writes its own quotation marks when it handles generated content, which this page does not have.
+await check('nested-quotes',async()=>{
+ root.innerHTML='<p lang="en"><q>a <q>b</q></q></p>';expect(!/[\u201c\u201d]/.test((await shoot()).svg.replace(/<style[^]*?<\/style>/g,'')),'quotation marks replaced');
+});
 await check('ellipsis-selection',async()=>{
  for(const style of ['white-space:nowrap;text-overflow:ellipsis','display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1']){
   root.innerHTML=`<p style="width:60px;overflow:hidden;${style}">long long text here</p>`;const text=root.querySelector('p').firstChild;
@@ -104,6 +108,11 @@ for(const [width,height] of [[900,160],[200,640]])await check(`shadow-with-drop-
  const size={size:{kind:'pixels',width,height},fit:'stretch'};rules.textContent='';
  root.innerHTML=box('box-shadow:-10px 20px 0 red')+drop;const shot=await shoot({},size),at=(x,y)=>{const i=(Math.floor(y/160*shot.height)*shot.width+Math.floor(x/200*shot.width))*4;return Array.from(shot.data.slice(i,i+3)).join();};
  for(const [x,y,color] of [[100,110,'255,0,0'],[45,110,'255,0,0'],[45,50,'255,255,255'],[100,30,'255,255,255'],[100,125,'255,255,255'],[155,80,'255,255,255']])expect(at(x,y)===color,`${x},${y} ${at(x,y)}`);
+});
+await check('text-shadow-with-drop-shadow-900x160',async()=>{
+ rules.textContent='';root.innerHTML='<div style="position:relative;width:200px;height:160px;background:#fff"><b style="position:absolute;left:0;top:0;font:bold 100px/100px Arial;color:#00f;text-shadow:60px 20px 0 red">I</b>'+drop;
+ const shot=await shoot({},{size:{kind:'pixels',width:900,height:160},fit:'stretch'}),at=(x,y)=>{const i=(Math.floor(y/160*shot.height)*shot.width+Math.floor(x/200*shot.width))*4;return Array.from(shot.data.slice(i,i+3)).join();};
+ expect(at(74,98)==='255,0,0'&&at(74,22)==='255,255,255',`${at(74,98)} ${at(74,22)}`);
 });
 await check('shadow-opacity-absolute-child',async()=>{
  // A filter here would move the absolute child, which belongs to the outer box.
@@ -205,6 +214,29 @@ await check('scrollbar-import-layer',async()=>{
   style.textContent=`@import url("${url}") layer(base);.box${wide}`;const loaded=new Promise(done=>{style.onload=done;});document.head.append(style);await loaded;
   root.innerHTML=scrollers;const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
  }finally{style.remove();URL.revokeObjectURL(url);}
+});
+await check('scrollbar-import-layer-alone',async()=>{
+ // Nothing outside the layer styles this scrollbar, and an unrelated rule must not remove the imported one.
+ const url=URL.createObjectURL(new Blob([`.box${wide}`],{type:'text/css'})),style=document.createElement('style');
+ try{
+  style.textContent=`@import url("${url}") layer(base);.box::-webkit-scrollbar-thumb{background:red}.wrap${wide.replace('21px','9px')}`;const loaded=new Promise(done=>{style.onload=done;});document.head.append(style);await loaded;
+  root.innerHTML=scrollers;const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
+ }finally{style.remove();URL.revokeObjectURL(url);}
+});
+const narrow=wide.replace('21px','9px');
+for(const [name,css] of Object.entries({'escaped-strong':`.md\\:w.md\\:w${wide}.box${narrow}`,'escaped-weak':`.md\\:w${wide}.wrap .box${narrow}`,'nesting-weak':`& .box${wide}.box${narrow}`,'nesting-strong':`& .box.box${wide}.box${narrow}`,'scope-strong':`:scope .box${wide}.box${narrow}`}))await check('scrollbar-specificity-'+name,async()=>{
+ rules.textContent=css;root.innerHTML=scrollers.replace('class="box"','class="box md:w"');const [source,copy]=await scrollbar();expect(source===copy&&source===(/weak/.test(name)?9:21),`source ${source} output ${copy}`);
+});
+await check('scrollbar-quirks',async()=>{
+ // Without a doctype class selectors ignore case. The capture must run inside that document.
+ const page=`<style>.box${wide}</style><div id="t"><div class="Box" style="overflow:scroll;width:100px;height:40px">a</div><div class="secret" style="overflow:hidden">b</div></div><script type="module">import {capture} from '${location.origin}/dist/index.js';
+  const t=document.querySelector('#t'),run=async options=>{try{const s=await capture(t,options),svg=(await s.toSvg()).value;s.dispose();return svg;}catch(e){return e.code??String(e);}};
+  const plain=await run();document.querySelector('style').textContent='.box:not(.SECRET)${wide}';parent.postMessage({mode:document.compatMode,plain,secret:await run({exclude:['.secret']})},'*');</script>`;
+ const frame=document.createElement('iframe'),url=URL.createObjectURL(new Blob([page],{type:'text/html'}));
+ try{
+  const {mode,plain,secret}=await new Promise(done=>{addEventListener('message',event=>done(event.data),{once:true});frame.src=url;document.body.append(frame);});
+  expect(mode==='BackCompat',mode);expect(/data-comins-scrollbar="s0"/.test(plain)&&/21px/.test(plain),`rule not kept ${plain.slice(0,80)}`);expect(secret==='UNSUPPORTED_CONTENT',`private name ${secret.slice(0,80)}`);
+ }finally{frame.remove();URL.revokeObjectURL(url);}
 });
 await check('scrollbar-broad-rules',async()=>{
  rules.textContent=Array.from({length:60},(_,i)=>`.wrap *:not(.n${i})::-webkit-scrollbar-thumb{border-radius:${i}px}`).join('');

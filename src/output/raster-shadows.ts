@@ -58,6 +58,7 @@ export function reversedOffsets(value:string,scale:{x:number;y:number}={x:1,y:1}
 }
 /** Whether a color hides everything behind it. The browser reads it, because oklch() and others stay as written. */
 function opaque(color:string,view:View):boolean {
+ if(/^(?:rgb\([^,]+,[^,]+,[^,]+\)|#[\da-f]{3}|#[\da-f]{6})$/i.test(color.trim()))return true;
  if(/currentcolor/i.test(color))return false;
  const ctx=new view.OffscreenCanvas(1,1).getContext('2d',{willReadFrequently:true});if(!ctx)return false;
  // An unknown color keeps the transparent one.

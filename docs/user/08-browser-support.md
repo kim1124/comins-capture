@@ -47,8 +47,9 @@ Canvas output. SVG output is not affected. These limits remain:
 Scrollbar styles are taken from top-level rules, nested rules, `@media` and
 `@supports` rules whose condition matches, and readable active `@import` sheets, and
 are serialized without the condition. Rules that match through ancestors outside the
-capture target also apply. Scrollbar rules inside `@layer` (including `@import … layer()`), `@container`, `@scope` or
-`adoptedStyleSheets` are omitted without an error.
+capture target also apply. Scrollbar rules inside `@layer`, `@container`, `@scope` or
+`adoptedStyleSheets` are omitted without an error. Rules from `@import … layer()` are
+omitted only when a rule outside a layer matches the same scrollbar part of the same element.
 
 Large backgrounds can increase export time. In one comparison on 2026-12-15 with a
 single 16,000,000-byte PNG, the data URI of the temporary raster SVG grew from about 21.35 million to

@@ -173,6 +173,22 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
     const was=matches(before,token);
     return (was===undefined||was!==matches(after,token))&&elements.some(element=>matches(element,rest)!==false);
   })));
+  // Without a doctype class and id selectors ignore case, but the SVG output does not.
+  const quirks=root.ownerDocument.compatMode==='BackCompat';
+  const folded=(name:string)=>quirks?name.toLowerCase():name;
+  let hidden:Set<string>|undefined;
+  // Every kept host outside a layered import, by scrollbar part. A layered rule must not compete with one.
+  const layeredSheets:CSSStyleSheet[]=[],unlayered=new Map<string,string[]>();let layered=false;
+  const competes=(text:string)=>{
+    let result=false;
+    for(const part of selectorList(text,Infinity)??[]){
+      const target=hostOf(part);if(!target)continue;
+      const name=target.pseudo.replace(/^(::[^:]+).*$/,'$1').toLowerCase(),others=unlayered.get(name)??[];
+      if(!layered)unlayered.set(name,[...others,target.host]);
+      else if(others.length&&nodes.some(node=>matches(node,target.host)&&others.some(host=>matches(node,host))))result=true;
+    }
+    return result;
+  };
   /** The selector to keep, or undefined when no captured node can match. */
   const kept=(selector:string):string|undefined=>{
     const parts=scrollbarParts(selector);
@@ -190,15 +206,14 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
     // not describe an excluded element by name, attribute or sibling position.
     const text=parts?parts.filter(part=>matched(part.host)).map(part=>part.text).join(','):selector;
     if(!text)return;
-    if(namesIn(text).some(name=>privateNames.has(name))||text.includes('[')&&(!parts||/[+~](?!=)/.test(text)))throw new CaptureError('UNSUPPORTED_CONTENT','capture');
+    hidden??=new Set(Array.from(privateNames,folded));
+    if(namesIn(text).some(name=>hidden!.has(folded(name)))||text.includes('[')&&(!parts||/[+~](?!=)/.test(text)))throw new CaptureError('UNSUPPORTED_CONTENT','capture');
     return text;
   };
   const rulesOf=(sheet:CSSStyleSheet):CSSRuleList|undefined=>{try{return sheet.cssRules;}catch{return;}};
   // An identical later rule wins the cascade again, so it keeps its last position.
   const emit=(css:string)=>{if(!seen.delete(css)){bytes+=css.length;if(bytes>4_000_000)throw new CaptureError('OUTPUT_LIMIT','capture');}seen.add(css);};
   const marked=new Map<string,string>(),names=new Map<string,string>();
-  // Without a doctype class and id selectors ignore case, but the SVG output does not.
-  const quirks=root.ownerDocument.compatMode==='BackCompat';
   /**
    * Ancestors, siblings, attributes and states of the source can be missing in the output. A
    * selector that reads them names the elements it matches now and keeps its specificity.
@@ -226,6 +241,7 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
     // Outside @scope, :scope and a top-level & are the document root, but matches() and querySelectorAll() read them
     // as their element. Only & adds no specificity.
     const text=kept(selector.replace(/"[^"\\]*(?:\\[^][^"\\]*)*"|'[^'\\]*(?:\\[^][^'\\]*)*'|\\[^]|:scope(?![\w-])/gi,token=>token[0]===':'?':root':token).replace(nestingTokens,(token,type)=>token[0]==='&'?(type??'')+':where(:root)':token));if(text===undefined)return;
+    if(competes(text))return;
     // The rename must not change which elements a kept rule matches, and internal
     // attributes exist only in the clone.
     if(dependsOnRename(text)||/data-comins-/i.test(text))throw new CaptureError('UNSUPPORTED_CONTENT','capture');
@@ -242,8 +258,10 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
       tick();const rule=rules[index]!;
       if(rule.type===3){
         const sheet=(rule as CSSImportRule).styleSheet;
-        // Like an @layer block, a layered import is left out: without its layer it could win over other rules.
-        if(sheet&&(rule as CSSImportRule).layerName==null&&!sheet.disabled&&applies((rule as CSSImportRule).media?.mediaText)&&!active.has(sheet)){const nested=rulesOf(sheet);if(nested){active.add(sheet);try{visit(nested,depth+1);}finally{active.delete(sheet);}}}
+        if(!sheet||sheet.disabled||!applies((rule as CSSImportRule).media?.mediaText)||active.has(sheet))continue;
+        // The layer is lost in the output, so its rules come last and only where nothing competes.
+        if(!layered&&(rule as CSSImportRule).layerName!=null){layeredSheets.push(sheet);continue;}
+        {const nested=rulesOf(sheet);if(nested){active.add(sheet);try{visit(nested,depth+1);}finally{active.delete(sheet);}}}
       }else if(rule.type===4){
         const media=rule as CSSMediaRule;
         if(applies(media.conditionText))visit(media.cssRules,depth+1,parent);
@@ -266,5 +284,7 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
     tick();if(sheet.disabled||!applies(sheet.media?.mediaText))continue;
     const rules=rulesOf(sheet);if(rules){active.add(sheet);try{visit(rules,0);}finally{active.delete(sheet);}}
   }
+  layered=true;
+  for(const sheet of layeredSheets){const rules=rulesOf(sheet);if(rules){active.add(sheet);try{visit(rules,1);}finally{active.delete(sheet);}}}
   return Array.from(seen).join('');
 }
