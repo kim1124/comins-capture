@@ -120,7 +120,7 @@ await check('engine-class-rename-collision',async()=>{
 });
 await check('engine-class-unrelated-attribute-scrollbar',async()=>{
  const style=css('[class~="other"]::-webkit-scrollbar{width:24px}');
- try{root.innerHTML='<div class="c77">a</div><div class="other" style="overflow:scroll;height:40px"></div>';const {svg}=await pixels();expect(svg.includes('[class~="other"]'),'kept rule');}finally{style.remove();}
+ try{root.innerHTML='<div class="c77">a</div><div class="other" style="overflow:scroll;height:40px"></div>';const {svg}=await pixels();expect(svg.includes('[data-comins-class~="other"]')&&svg.includes('data-comins-class="other"'),'kept rule');}finally{style.remove();}
 });
 await check('engine-class-unrelated-attribute-ancestor',async()=>{
  const style=css('[class~="other"]::-webkit-scrollbar{width:24px}');

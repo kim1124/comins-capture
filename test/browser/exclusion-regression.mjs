@@ -40,8 +40,8 @@ await check('exclusive image/pseudo styles are removed but shared visible text r
  try{result=await output(el,{exclude:['.omit'],resources:{resolve:async()=>{calls++;return blob;}}});expect(calls>0,'Excluded resources bypassed validation');expect(!result.svg.includes('EXCLUDED_PSEUDO')&&!result.svg.includes(uri),'Exclusive pseudo/image bytes survived');const parsed=new DOMParser().parseFromString(result.svg,'image/svg+xml');expect(parsed.documentElement.textContent.includes('EXCLUDED_TEXT'),'Shared visible text removed');}finally{if(result)result.canvas.width=result.canvas.height=0;probe.width=probe.height=0;style.remove();el.remove();}
 });
 await check('excluded image still requires the existing resolver/network policy',async()=>{
- const el=mount(),probe=document.createElement('canvas');probe.width=probe.height=1;el.querySelector('.omit').style.backgroundImage=`url("${probe.toDataURL()}")`;let snapshot;
- try{try{snapshot=await capture(el,{exclude:['.omit']});throw Error('Unexpected success');}catch(error){expect(error.code==='NETWORK_DISABLED','Resource policy bypassed');}}finally{snapshot?.dispose();probe.width=probe.height=0;el.remove();}
+ const el=mount();el.querySelector('.omit').style.backgroundImage='url("/excluded.png")';let snapshot;
+ try{try{snapshot=await capture(el,{exclude:['.omit']});throw Error('Unexpected success');}catch(error){expect(error.code==='NETWORK_DISABLED','Resource policy bypassed');}}finally{snapshot?.dispose();el.remove();}
 });
 await check('flex parent fails rather than changing intrinsic baseline layout',async()=>{
  const el=mount();el.style.display='flex';let snapshot;

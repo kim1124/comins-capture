@@ -25,7 +25,8 @@ test('zero opacity validates but performs no acquisition or measuring',async()=>
 });
 test('image decode limits and failures return bounded public errors',async()=>{
  for(const [width,height] of [[8193,1],[8000,4001]]){const doc=documentStub();doc.defaultView.Image=class{naturalWidth=width;naturalHeight=height;async decode(){}removeAttribute(){}};await assert.rejects(prepare({kind:'image',source:new Blob([pngBytes],{type:'image/png'})},doc),{code:'OUTPUT_LIMIT',stage:'output'});}
- const doc=documentStub();doc.defaultView.Image=class{async decode(){throw Error('private decode payload');}removeAttribute(){}};await assert.rejects(prepare({kind:'image',source:new Blob([pngBytes],{type:'image/png'})},doc),error=>error.code==='RESOURCE_FAILED'&&!error.message.includes('private'));
+ const doc=documentStub();doc.defaultView.Image=class{async decode(){if(!this.src.startsWith('data:image/svg+xml'))throw Error('private decode payload');}removeAttribute(){}};await assert.rejects(prepare({kind:'image',source:new Blob([pngBytes],{type:'image/png'})},doc),error=>error.code==='RESOURCE_FAILED'&&!error.message.includes('private'));
+ const blocked=documentStub();blocked.defaultView.Image=class{async decode(){throw Error('private decode payload');}removeAttribute(){}};await assert.rejects(prepare({kind:'image',source:new Blob([pngBytes],{type:'image/png'})},blocked),error=>error.code==='UNSUPPORTED_ENVIRONMENT'&&error.stage==='output'&&!error.message.includes('private'));
  const broken=documentStub();broken.defaultView.FileReader=class{readAsDataURL(){throw Error('private file payload');}};
  await assert.rejects(prepare({kind:'image',source:new Blob([pngBytes],{type:'image/png'})},broken),error=>error.code==='RESOURCE_FAILED'&&!error.message.includes('private'));
 });

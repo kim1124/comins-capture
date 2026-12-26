@@ -52,6 +52,23 @@ const RESOURCE_LIMIT=16_000_000,TOTAL_LIMIT=64_000_000;
 function checkSize(size:number,remaining:number):void {
  if(size<=0||size>RESOURCE_LIMIT||size>remaining)throw new CaptureError('OUTPUT_LIMIT','prepare');
 }
+/** Reads a base64 data: URL without a request. Type and signature checks happen with every other resource. */
+function dataBody(url:string,remaining:number):Blob {
+ const comma=url.indexOf(','),type=/^data:(.*);\s*base64\s*$/i.exec(url.slice(0,comma))?.[1],limit=Math.min(RESOURCE_LIMIT,remaining);
+ if(comma<0||type===undefined)throw new CaptureError('RESOURCE_UNVERIFIABLE','prepare');
+ const end=url.indexOf('#',comma);let body=url.slice(comma+1,end<0?undefined:end);
+ // Percent-encoding can triple the text; check before copying and again with the exact size.
+ if(body.length>limit*4+4)throw new CaptureError('OUTPUT_LIMIT','prepare');
+ try{
+  if(body.includes('%'))body=decodeURIComponent(body);
+  body=body.replace(/[\t\n\f\r ]+/g,'');
+  if(Math.floor(body.length*3/4)-(body.endsWith('==')?2:body.endsWith('=')?1:0)>limit)throw new CaptureError('OUTPUT_LIMIT','prepare');
+  const text=atob(body);checkSize(text.length,remaining);
+  const bytes=new Uint8Array(text.length);
+  for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);
+  return new Blob([bytes],{type});
+ }catch(error){if(error instanceof CaptureError)throw error;throw new CaptureError('RESOURCE_UNVERIFIABLE','prepare');}
+}
 async function boundedBody(response:Response,remaining:number,operation:ManagedOperation):Promise<Blob> {
  const limit=Math.min(RESOURCE_LIMIT,remaining),length=response.headers.get('content-length');
  if(length!==null&&/^\d+$/.test(length)&&Number(length)>limit){void response.body?.cancel().catch(()=>{});throw new CaptureError('OUTPUT_LIMIT','prepare');}
@@ -121,6 +138,7 @@ export async function resolveResources(
           if (candidate!==undefined) bytes=blobCopy(candidate);
         } catch { operation.checkpoint(); throw new CaptureError('RESOURCE_FAILED','prepare'); }
       }
+      if (!bytes && /^data:/i.test(entry.url)) bytes=dataBody(entry.url,available);
       if (!bytes) {
         let request: ReturnType<typeof requestPolicy>;
         try { request=requestPolicy(entry.url,base,network); }

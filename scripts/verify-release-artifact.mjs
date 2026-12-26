@@ -78,6 +78,7 @@ export function checkArtifact(artifact, manifest, expectedFiles) {
     writeFileSync(join(consumer,'package.json'), JSON.stringify({private:true,type:'module'}));
     command('npm', ['install','--ignore-scripts','--no-audit','--no-fund','--package-lock=false',
       '--registry=https://registry.npmjs.org/',artifact], consumer);
+    assert.deepEqual(readdirSync(join(consumer,'node_modules')).filter(name => !name.startsWith('.')), ['comins-capture']);
     command(process.execPath, ['--input-type=module','-e', `
       import assert from 'node:assert/strict';
       import * as api from 'comins-capture';

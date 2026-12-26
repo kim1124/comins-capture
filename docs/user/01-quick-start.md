@@ -2,14 +2,12 @@
 
 [한국어](../ko/01-quick-start.md) · [Documentation index](../README.md)
 
-For the registry release, install the exact version once npm lists it.
-Before that, use the package artifact supplied by the maintainer.
-
 ```sh
-npm install --ignore-scripts comins-capture@0.0.3
+npm install comins-capture
 ```
 
-Use Node.js 24 or later and ESM. A browser bundler must resolve the package
+The package is ESM only. From version 0.0.3, installing it adds no other packages
+and sets no Node.js version requirement. A browser bundler must resolve the package
 import; a native browser script needs an application-owned import map.
 All frameworks use the same package root. There are no framework subpath exports.
 
@@ -74,6 +72,8 @@ Blob URLs and must revoke them when replacing a result or removing the page.
 For SPA unmount cleanup, use the [framework guide](03-frameworks.md).
 
 ## Run the repository Playground
+
+Building the repository requires Node.js 24 or later.
 
 ```sh
 git clone https://github.com/kim1124/comins-capture.git

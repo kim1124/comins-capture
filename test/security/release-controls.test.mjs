@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -100,6 +101,17 @@ test('publish workflow isolates diagnostic OIDC from stage, preserves immutable 
   assert.match(workflow,/node scripts\/stage-npm-package\.mjs/);assert.doesNotMatch(workflow,/\bnpm stage publish\b/);assert.doesNotMatch(workflow,/\bnpm publish\b|NODE_AUTH_TOKEN|NPM_TOKEN/);
   assert.equal((workflow.match(/check-npm-public-identity\.mjs/g)||[]).length,3);
   for(const line of workflow.split('\n').filter(l=>l.includes('uses:')))assert.match(line,/@[a-f0-9]{40}\b/);
+});
+
+test('stage mode stops before checkout unless the approved commit is the one that runs',()=>{
+  const workflow=readFileSync(new URL('../../.github/workflows/publish.yml',import.meta.url),'utf8');
+  const job=workflow.slice(workflow.indexOf('  verify-and-pack:'),workflow.indexOf('  stage:'));
+  // The other modes run without it.
+  assert.match(workflow,/\n      expected-sha:\n\s+description:[^\n]+\n\s+required: false\n\s+type: string\n/);
+  assert.match(job,/steps:\n\s+- name: Require the approved commit\n\s+env:\n\s+EXPECTED_SHA: \$\{\{ inputs\.expected-sha \}\}\n\s+run: test "\$EXPECTED_SHA" = "\$GITHUB_SHA"\n\s+- uses: actions\/checkout@/);
+  const command=/run: (test "\$EXPECTED_SHA".*)/.exec(job)[1],sha='a'.repeat(40);
+  const status=expected=>spawnSync('/bin/sh',['-c',command],{env:{EXPECTED_SHA:expected,GITHUB_SHA:sha}}).status;
+  assert.equal(status(sha),0);for(const wrong of ['','b'.repeat(40),sha.slice(0,7)])assert.notEqual(status(wrong),0);
 });
 
 test('diagnostic mode skips pack and stage while default stage retains the protected dependency route',()=>{

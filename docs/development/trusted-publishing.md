@@ -17,6 +17,7 @@
 - Environment: npm, 보호된 기본 브랜치만 허용
 - npm trust github의 allow-publish=false·allow-stage-publish=true
 - npm access set mfa=publish: 유지관리자2FA 요구·automation token 우회 차단
+- 새 등록은 2일 안에 첫 게시를 마치지 못하면 만료되고, 삭제한 뒤 다시 등록해야 합니다([npm 문서](https://docs.npmjs.com/trusted-publishers/)). stage만으로 기한을 충족하는지는 문서에 없습니다. 병합과 main CI를 확인한 뒤 stage 직전에 등록하고, 공개 승인까지 2일 안에 끝냅니다. 넘기면 등록과 diagnose-oidc부터 다시 합니다.
 
 등록과 조회는 정확한 패키지 comins-capture에만 수행합니다. 다른 모듈의 계정·신원·trusted publisher 설정을 변경하지 않습니다. 해당 작업의2FA는 유지관리자가 npm 공식 승인 화면에서 직접 완료하며 OTP·비밀번호를 채팅으로 전달하지 않습니다.
 
@@ -32,11 +33,19 @@ verify-and-pack job은 contents:read만 가지며 전체 verify·보안 회귀�
 
 ### 버전 고정과 0.0.3 순서
 
-stage·diagnose-oidc·verify-oidc-claims 스크립트는 게시할 버전을 코드에 고정합니다. 현재 값은 0.0.3이며 다른 버전은 실행 전에 거부합니다. 다음 버전을 준비할 때는 `stage-npm-package.mjs`·`diagnose-npm-oidc.mjs`·`verify-github-oidc.mjs`와 대응 보안 시험을 함께 바꿉니다.
+stage·diagnose-oidc·verify-oidc-claims 스크립트는 게시할 버전을 코드에 고정합니다. 현재 값은 0.0.3이며 다른 버전은 실행 전에 거부합니다. diagnose-oidc에도 `version`에 0.0.3을 넣습니다. 다음 버전을 준비할 때는 `stage-npm-package.mjs`·`diagnose-npm-oidc.mjs`·`verify-github-oidc.mjs`와 대응 보안 시험을 함께 바꿉니다.
 
 prepare-session-stage job, `session-stage-provenance.mjs`, `stage-npm-session-package.mjs`, `check-npm-public-identity.mjs --manual-session-version`은 0.0.2에만 승인된 예외이므로 0.0.2에 고정된 채로 둡니다. 0.0.3 입력으로는 job이 시작되지 않습니다. 0.0.2를 입력하면 job은 시작되지만, package.json이 0.0.3이므로 신원 Secrets와 서명을 쓰기 전에 버전 검사에서 중단됩니다. 0.0.3에 같은 예외가 필요하면 유지관리자가 따로 승인해야 합니다.
 
 0.0.2에서는 npm OIDC 교환이 실패했고 원인이 확정되지 않았습니다. 0.0.3은 main에 병합한 뒤 diagnose-oidc 모드로 교환 성공을 먼저 확인하고 stage 모드를 실행합니다. 교환이 다시 실패하면 stage를 실행하지 않습니다. verify-oidc-claims로 GitHub 쪽 값을 확인하고 npm의 trusted publisher 등록과 비교합니다.
+
+### stage 실행과 승인
+
+1. stage 모드에는 `version`과 함께 승인받은 main 커밋의 전체 SHA를 `expected-sha`로 넣습니다. 실행된 커밋이 다르거나 값이 없으면 checkout 전에 중단합니다. 이 검사가 없는 이전 커밋의 실행을 다시 실행하지 않습니다. 실행 직후 run의 `headSha`도 확인합니다.
+2. 게시할 커밋에서 CHANGELOG의 0.0.3 제목에 날짜가 있는지 확인합니다. pack한 뒤에는 고칠 수 없습니다.
+3. 결과가 `outcome:"success"`이고 `provenanceAutoEnabled:true`인지 확인합니다. `provenance_missing`이면 업로드는 됐지만 provenance가 없습니다. 승인하지 않고 유지관리자가 `npm stage reject <stage-id>`로 거부합니다. 거부하기 전에는 workflow를 다시 실행하지 않습니다.
+4. 결과가 `unknown`이거나 `sideEffects`가 `possible`이면, 또는 취소·시간 초과·runner 중단으로 결과 JSON이 없으면 "Re-run failed jobs"와 "Re-run all jobs"를 누르지 않습니다. `npm stage list comins-capture`와 `npm stage view <stage-id>`로 업로드 여부를 확인한 뒤 다시 실행할지 정합니다.
+5. 승인 전에 `npm stage view <stage-id>`로 패키지와 버전을 확인하고, `npm stage download <stage-id>`로 내려받은 파일의 SHA-256을 verify-and-pack job의 값과 비교합니다. 다르면 승인하지 않습니다.
 
 ## 게시 후 종료
 

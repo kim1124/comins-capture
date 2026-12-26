@@ -23,8 +23,9 @@ One document permits one capture at a time. A snapshot permits one output at a
 time. Await each operation and dispose snapshots when finished. See
 [lifecycle and errors](06-lifecycle-errors.md).
 
-All output sizes are planned before rendering. Raster output is rendered at
-the requested size, rather than scaling a previously exported bitmap. SVG uses
+All output sizes are planned before rendering. Raster output is normally rendered at
+the requested size, rather than scaling a previously exported bitmap. Shrunken
+output can be drawn at 1× first, in parts for a large source, and then reduced. SVG uses
 foreignObject and is not a pure vector drawing or a design-tool interchange
 format. See [output options](04-output-options.md).
 

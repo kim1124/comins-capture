@@ -1,20 +1,21 @@
-import {classPrefix,collectScrollbarCss,renameEngineClasses} from '../engine/scrollbar-css.js';
+import {classAttribute,classPrefix,collectScrollbarCss,renameEngineClasses} from '../engine/scrollbar-css.js';
 import type {DomInspection,DomNode} from './inspect.js';
 import type {ResolvedResources} from '../resources/resolve.js';
 import type {ManagedOperation} from '../lifecycle/operation.js';
 import {CaptureError} from '../errors.js';
 import {mapCssUrls} from '../resources/css.js';
+import {decodeImage} from '../output/decode.js';
 import {resourceMime} from '../resources/mime.js';
 import {createExtensionSession,type ExtensionSession} from '../engine/snapdom-extension.js';
 export interface PreparedDom {
-  root:HTMLElement;session:ExtensionSession;urls:Map<string,string>;allowed:Set<string>;fonts:readonly string[];
+  root:HTMLElement;session:ExtensionSession;urls:Map<string,string>;allowed:Set<string>;imageSizes:Map<string,readonly [number,number]>;fonts:readonly string[];
   nodes:WeakMap<Element,DomNode>;sources:Map<string,HTMLElement>;dispose():void;
 }
 async function dataUrl(blob:Blob,doc:Document):Promise<string> {
   return new Promise((resolve,reject)=>{const reader=new doc.defaultView!.FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new CaptureError('RESOURCE_FAILED','prepare'));reader.readAsDataURL(blob);});
 }
 export async function prepareDom(inspection:DomInspection,resources:ResolvedResources,op:ManagedOperation):Promise<PreparedDom> {
-  const doc=inspection.root.ownerDocument,view=doc.defaultView!,urls=new Map<string,string>(),allowed=new Set<string>(),nodes=new WeakMap<Element,DomNode>(),sources=new Map<string,HTMLElement>(),fonts:string[]=[];
+  const doc=inspection.root.ownerDocument,view=doc.defaultView!,urls=new Map<string,string>(),allowed=new Set<string>(),imageSizes=new Map<string,readonly [number,number]>(),nodes=new WeakMap<Element,DomNode>(),sources=new Map<string,HTMLElement>(),fonts:string[]=[];
   for(const n of inspection.nodes){nodes.set(n.element,n);sources.set(n.ref,n.element);}
   let bytes=0;
   for(const entry of inspection.resources){
@@ -24,8 +25,9 @@ export async function prepareDom(inspection:DomInspection,resources:ResolvedReso
     if(!mime)throw new CaptureError('RESOURCE_UNVERIFIABLE','prepare');
     const uri=await dataUrl(blob.type===mime?blob:blob.slice(0,blob.size,mime),doc);op.checkpoint();
     if(entry.kind==='image'){
-      const image=new view.Image();image.src=uri;await image.decode();op.checkpoint();
+      const image=new view.Image();image.src=uri;await decodeImage(image,view,op,'prepare');op.checkpoint();
       if(!image.naturalWidth||image.naturalWidth>8192||image.naturalHeight>8192||image.naturalWidth*image.naturalHeight>32_000_000)throw new CaptureError('OUTPUT_LIMIT','prepare');
+      imageSizes.set(uri,[image.naturalWidth,image.naturalHeight]);
     }else if(entry.kind==='font'){
       // A face with several src fallbacks loads only the first usable source.
       // Verify each collected resource independently before inserting any rule.
@@ -51,11 +53,18 @@ export async function prepareDom(inspection:DomInspection,resources:ResolvedReso
   const prefix=classPrefix(cloned.flatMap(element=>Array.from(element.classList)));
   const hidden=new Set(inspection.concealed),shown=inspection.nodes.map(node=>node.element).filter(element=>!hidden.has(element));
   const names=(list:Iterable<Element>)=>Array.from(list).flatMap(element=>[...(element.id?['#'+element.id]:[]),...Array.from(element.classList,name=>'.'+name)]);
-  const shownNames=new Set(hidden.size?names(shown):[]);
-  const privateNames=hidden.size?new Set(names(hidden).filter(name=>!shownNames.has(name))):undefined;
+  // Without a doctype names that differ only in ASCII case are the same name.
+  const folded=(name:string)=>doc.compatMode==='BackCompat'?name.replace(/[A-Z]+/g,part=>part.toLowerCase()):name;
+  const shownNames=new Set(hidden.size?names(shown).map(folded):[]);
+  const privateNames=hidden.size?new Set(names(hidden).filter(name=>!shownNames.has(folded(name)))):undefined;
+  const clones=new Map<Element,Element>();
   const session=createExtensionSession({scrollbarCss(source){
     if(source!==inspection.root)throw new CaptureError('ENGINE_FAILED','capture');
-    return collectScrollbarCss(source,shown,()=>op.checkpoint(),privateNames,prefix,cloned);
+    // Only a kept rule that reads the class attribute needs the source value next to the engine class.
+    for(const [original,clone] of clones)if(original.hasAttribute('class'))clone.setAttribute(classAttribute,original.getAttribute('class')!);
+    const css=collectScrollbarCss(source,shown,()=>op.checkpoint(),privateNames,prefix,cloned,clones);
+    if(!css.includes(classAttribute))for(const clone of clones.values())clone.removeAttribute(classAttribute);
+    clones.clear();return css;
   },images:[...urls].filter(([,data])=>data.startsWith('data:image/')).map(([url,dataUrl])=>({url,dataUrl})),cloneShallow(source){
     if(source.nodeType!==1)throw new CaptureError('UNSUPPORTED_CONTENT','capture');
     const original=source as HTMLElement,clone=doc.createElement(original.localName);
@@ -65,9 +74,10 @@ export async function prepareDom(inspection:DomInspection,resources:ResolvedReso
     if(hidden.has(original)&&original.ownerDocument.defaultView?.getComputedStyle(original).display==='none')for(const name of clone.getAttributeNames())clone.removeAttribute(name);
     // The engine generates .c<number> rules; a source class of that form would match them.
     renameEngineClasses(clone,prefix);
+    if(!hidden.has(original))clones.set(original,clone);
     const node=nodes.get(original);if(node)clone.setAttribute('data-comins-node',node.ref);
     if(node?.image){const data=urls.get(node.image);if(!data)throw new CaptureError('RESOURCE_UNVERIFIABLE','capture');clone.setAttribute('src',data);}
     return clone;
   }},op);
-  return {root:inspection.root,session,urls,allowed,fonts,nodes,sources,dispose(){session.dispose();urls.clear();sources.clear();allowed.clear();fonts.length=0;}};
+  return {root:inspection.root,session,urls,allowed,imageSizes,fonts,nodes,sources,dispose(){session.dispose();clones.clear();urls.clear();sources.clear();allowed.clear();imageSizes.clear();fonts.length=0;}};
 }
