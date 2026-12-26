@@ -106,6 +106,8 @@ test('publish workflow isolates diagnostic OIDC from stage, preserves immutable 
 test('stage mode stops before checkout unless the approved commit is the one that runs',()=>{
   const workflow=readFileSync(new URL('../../.github/workflows/publish.yml',import.meta.url),'utf8');
   const job=workflow.slice(workflow.indexOf('  verify-and-pack:'),workflow.indexOf('  stage:'));
+  // The other modes run without it.
+  assert.match(workflow,/\n      expected-sha:\n\s+description:[^\n]+\n\s+required: false\n\s+type: string\n/);
   assert.match(job,/steps:\n\s+- name: Require the approved commit\n\s+env:\n\s+EXPECTED_SHA: \$\{\{ inputs\.expected-sha \}\}\n\s+run: test "\$EXPECTED_SHA" = "\$GITHUB_SHA"\n\s+- uses: actions\/checkout@/);
   const command=/run: (test "\$EXPECTED_SHA".*)/.exec(job)[1],sha='a'.repeat(40);
   const status=expected=>spawnSync('/bin/sh',['-c',command],{env:{EXPECTED_SHA:expected,GITHUB_SHA:sha}}).status;
