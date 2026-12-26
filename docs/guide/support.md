@@ -6,7 +6,7 @@
 
 | 환경 | 결과 |
 |---|---|
-| 실제 Safari 27.3.1 (macOS 27.3, DPR2) | 화면이 잠긴 상태에서 회귀 11종, 자원 검사 15건, 시각 자동 검사 7건 통과. `crop-watermark`와 `native-downscale`은 `requestAnimationFrame`을 타이머로 대신함. `capture-gaps`는 108건 중 104건 통과, `content-visibility` 4건은 시간 초과. 이 4건은 화면을 연 상태에서 2026-12-24 소스로 통과 |
+| 실제 Safari 27.3.1 (macOS 27.3, DPR2) | 화면이 잠긴 상태에서 회귀 11종, 자원 검사 15건, 시각 자동 검사 7건 통과. `crop-watermark`와 `native-downscale`은 `requestAnimationFrame`을 타이머로 대신함. `capture-gaps`는 110건 중 106건 통과, `content-visibility` 4건은 시간 초과. 이 4건은 화면을 연 상태에서 2026-12-24 소스로 통과 |
 | 설치 Chrome 159.0.8154.113 (headless, DPR1·2) | 회귀 12종과 시각 자동 검사 7건 통과. 자원 검사 15건은 DPR2에서 통과 |
 | Playwright WebKit 27.2 (DPR1·2) | 2026-12-23의 이전 소스로 회귀 12종 통과. 실제 Safari를 대신하지 않습니다 |
 | Playwright Chromium 156.0.8078.4 (DPR1·2) | 회귀 12종 중 정수 crop의 픽셀 완전 일치 비교 1건 실패, 나머지 통과. 2026-12-23의 이전 소스 결과이며 이후 수정 뒤에는 다시 실행하지 않았습니다 |

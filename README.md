@@ -132,7 +132,9 @@ defaults and clears results. `node examples/geometry.mjs` runs without a DOM.
 ## Browser support and limits
 
 Version 0.0.3 passed 12 authored regression suites in installed Chrome 159 at
-DPR 1 and 2 and in native Safari 27.3.1 at DPR 2. On an
+DPR 1 and 2, and 11 of them in native Safari 27.3.1 at DPR 2. In the twelfth
+suite, four `content-visibility` cases timed out because the Mac screen was
+locked; they passed on an earlier source with the screen unlocked. On an
 earlier source from 2026-12-23, Playwright WebKit 27.2 passed the suites, and
 Playwright Chromium 156 passed all but one exact-pixel comparison of an integer
 crop. These results do not establish support for every browser or stylesheet. See

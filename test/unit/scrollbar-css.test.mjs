@@ -73,6 +73,19 @@ test('a retained rule naming excluded content rejects, including escaped names',
  for(const other of ['.secret','[id="hidden"]','#hidden'])assert.equal(run(`.a::-webkit-scrollbar, ${other}::-webkit-scrollbar`,['.secret','#hidden']),'.a::-webkit-scrollbar{background:red}');
 });
 
+test('attribute selectors compare whole ids and ASCII-separated class names with excluded names',()=>{
+ const run=(selector,name)=>collectScrollbarCss({ownerDocument:{styleSheets:[{cssRules:[style(selector+'::-webkit-scrollbar')]}]}},[{matches:()=>true,classList:[]}],()=>{},new Set([name]));
+ for(const [selector,name] of [['[id="a b" i]','#a b'],['[id="a\u00a0b" i]','#a\u00a0b'],['[class~="a\u00a0b" i]','.a\u00a0b'],['[class~="\\61\u00a0b" i]','.a\u00a0b'],['[class="x secret"]','.secret'],['[id="s\\65 cret"]','#secret']])
+  assert.throws(()=>run(selector,name),{code:'UNSUPPORTED_CONTENT'},selector);
+ for(const [selector,name] of [['[id="a b"]','#a'],['[class~="a\u00a0b"]','.a']])assert.match(run(selector,name),/width|background/,selector);
+});
+test('a native search counts only captured nodes and does not hide limit or cancellation errors',()=>{
+ const node={},unseen={},list=(count,extra=[])=>({cssRules:[...Array.from({length:count},(_,i)=>style(`.u${i}::-webkit-scrollbar`)),...extra]});
+ const root=(found,sheet)=>({ownerDocument:{styleSheets:[sheet]},matches:()=>false,querySelectorAll:host=>host==='.kept'?[unseen,node]:found});
+ assert.equal(collectScrollbarCss(root([unseen],list(600,[style('.kept::-webkit-scrollbar','kept')])),Array(600).fill(node),()=>{}),'kept');
+ for(let allowed=1;allowed<4;allowed++){let calls=0;assert.throws(()=>collectScrollbarCss(root([],list(1)),[node],()=>{if(++calls>=allowed)throw Object.assign(Error(),{code:'ABORTED'});}),{code:'ABORTED'},`call ${allowed}`);if(calls<allowed)break;}
+});
+
 test('source classes in the engine namespace are renamed only as class tokens',()=>{
  const run=selector=>collect([style(selector)],[{matches:()=>true}]);
  assert.equal(run('.c7 .s.c12::-webkit-scrollbar'),'.comins-source-c7 .s.comins-source-c12::-webkit-scrollbar{background:red}');

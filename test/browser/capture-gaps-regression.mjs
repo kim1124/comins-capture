@@ -230,9 +230,20 @@ for(const long of [false,true])await check(`scrollbar-private-attribute${long?'-
   expect(found===expected,`${selector}: ${found}`);expect(!/public/.test(svg),'private id kept');
  }
 });
+for(const long of [false,true])await check(`scrollbar-private-space${long?'-long':''}`,async()=>{
+ // Only ASCII spaces separate class names, and an id is one name even with spaces.
+ const rest=long?',.unused-class-name::-webkit-scrollbar'.repeat(500):'';
+ for(const [attribute,shown,hidden,selector] of [['id','A B','a b','[id="a b" i]'],['id','A\u00a0B','a\u00a0b','[id="a\u00a0b" i]'],['class','box A\u00a0B','hidden-name a\u00a0b','[class~="a\u00a0b" i]']]){
+  root.innerHTML=scrollers+'<div class="hidden-name" style="overflow:hidden">s</div>';root.querySelector('.box').setAttribute(attribute,shown);root.querySelector('.hidden-name').setAttribute(attribute,hidden);
+  rules.textContent=`${selector}::-webkit-scrollbar${rest}{width:21px}`;const found=await code(()=>capture(root,{exclude:['.hidden-name']}));expect(found==='UNSUPPORTED_CONTENT',`${selector}: ${found}`);
+ }
+});
 await check('scrollbar-long-list-many-nodes',async()=>{
- rules.textContent=Array.from({length:600},(_,i)=>`.unused-class-name-${i}::-webkit-scrollbar`).join()+`,.box${wide}`;root.innerHTML=scrollers+'<i></i>'.repeat(600);
- const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
+ rules.textContent=Array.from({length:600},(_,i)=>`.unused-class-name-${i}::-webkit-scrollbar`).join()+`,.box${wide}`;
+ // An uncaptured element that matches every part must not use up the work limit either.
+ for(const unseen of ['',`<b style="display:none" class="${Array.from({length:600},(_,i)=>`unused-class-name-${i}`).join(' ')}"></b>`]){
+  root.innerHTML=scrollers+'<i></i>'.repeat(600)+unseen;const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
+ }
 });
 await check('scrollbar-long-list-exclude',async()=>{
  rules.textContent=`.box::-webkit-scrollbar${',.unused-class-name::-webkit-scrollbar'.repeat(500)},[data-other]::-webkit-scrollbar{width:21px}`;root.innerHTML=scrollers+'<div class="secret" style="overflow:hidden">s</div>';

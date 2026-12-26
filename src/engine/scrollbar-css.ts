@@ -133,18 +133,21 @@ function hostOf(part:string):{host:string;pseudo:string}|undefined {
 }
 /** Marks the cloned elements that a selector matched in the source. */
 const scrollbarAttribute='data-comins-scrollbar';
-const unescaped=(text:string)=>text.replace(/\\(?:([\da-f]{1,6})\s?|([^\n\r\f]))/gi,(_,hex,char)=>hex?decode(parseInt(hex,16)):char);
+const unescaped=(text:string)=>text.replace(/\\(?:([\da-f]{1,6})[ \t\n\r\f]?|([^\n\r\f]))/gi,(_,hex,char)=>hex?decode(parseInt(hex,16)):char);
 /** Names that id and class attribute selectors compare with, written like namesIn(). */
 function attributeNames(selector:string):string[] {
   return (selector.match(attributeTokens)??[]).flatMap(token=>{
-    const [,name,value]=/^\[\s*(?:[^\s|=\]]*\|)?\s*((?:\\(?:[\da-f]{1,6}\s?|[^])|[\w-])+)\s*[~|^$*]?=\s*("(?:[^"\\]|\\[^])*"|'(?:[^'\\]|\\[^])*'|(?:\\(?:[\da-f]{1,6}\s?|[^])|[^\s\]])+)/i.exec(token)??[];
+    const [,name,value]=/^\[\s*(?:[^\s|=\]]*\|)?\s*((?:\\(?:[\da-f]{1,6}[ \t\n\r\f]?|[^])|[\w-])+)\s*[~|^$*]?=\s*("(?:[^"\\]|\\[^])*"|'(?:[^'\\]|\\[^])*'|(?:\\(?:[\da-f]{1,6}[ \t\n\r\f]?|[^])|[^ \t\n\r\f\]])+)/i.exec(token)??[];
     const sign={id:'#',class:'.'}[unescaped(name??'').toLowerCase()];
-    return sign?unescaped(value!.replace(/^(["'])([^]*)\1$/,'$2')).split(/\s+/).filter(Boolean).map(word=>sign+word):[];
+    if(!sign)return [];
+    // An id is one name even with spaces. Only ASCII spaces separate class names.
+    const text=unescaped(value!.replace(/^(["'])([^]*)\1$/,'$2'));
+    return (sign==='#'?[text]:text.split(/[ \t\n\r\f]+/)).filter(Boolean).map(word=>sign+word);
   });
 }
 /** Unescaped id and class names written in a selector, including inside functions. */
 function namesIn(selector:string):string[] {
-  return Array.from(selector.matchAll(/[#.]((?:\\(?:[\da-f]{1,6}\s?|[^\n\r\f\da-f])|[\w-]|[^\0-\x7f])+)/gi),
+  return Array.from(selector.matchAll(/[#.]((?:\\(?:[\da-f]{1,6}[ \t\n\r\f]?|[^\n\r\f\da-f])|[\w-]|[^\0-\x7f])+)/gi),
     match=>match[0][0]+unescaped(match[1]!));
 }
 
@@ -158,9 +161,15 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
   const supported=(condition:string)=>{const css=(view as (Window & typeof globalThis)|null)?.CSS;try{return !css?.supports||css.supports(condition);}catch{return false;}};
   const seen=new Set<string>(),active=new Set<CSSStyleSheet>();
   const tick=()=>{checkpoint();if(++work>250_000)throw new CaptureError('OUTPUT_LIMIT','capture');};
+  const captured=new Set(nodes);
   const matched=(host:string)=>{
-    // One native search rules out most selectors without using up the work limit.
-    try{if(root.querySelector&&!root.matches(host)&&!root.querySelector(host)){tick();return false;}}catch{return true;}
+    tick();
+    // One native search per selector, so long lists on large pages stay within the work limit.
+    if(root.querySelectorAll){
+      let found:Element[];
+      try{found=[...(root.matches(host)?[root]:[]),...Array.from(root.querySelectorAll(host))];}catch{return true;}
+      return found.some(element=>captured.has(element));
+    }
     for(const node of nodes){tick();try{if(node.matches(host))return true;}catch{return true;}}
     return false;
   };
@@ -230,7 +239,7 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
         if(name===undefined)names.set(source.host,name=wanted.length?`s${names.size}`:'');
         // The size limit bounds these marks; broad rules would use up the selector work limit.
         for(const element of wanted){checkpoint();bytes+=name.length+1;if(bytes>4_000_000)throw new CaptureError('OUTPUT_LIMIT','capture');element.setAttribute(scrollbarAttribute,`${element.getAttribute(scrollbarAttribute)??''} ${name}`.trim());}
-        result=name?`:is(:where([${scrollbarAttribute}~="${name}"]),${target.host.replace(/\\(?:[\da-f]{1,6}\s?|[^])/gi,'x')}:not(*))${target.pseudo}`:'';
+        result=name?`:is(:where([${scrollbarAttribute}~="${name}"]),${target.host.replace(/\\(?:[\da-f]{1,6}[ \t\n\r\f]?|[^])/gi,'x')}:not(*))${target.pseudo}`:'';
       }catch(error){if(error instanceof CaptureError)throw error;}
       marked.set(part,result);return result;
     }).filter(Boolean).join(',');
