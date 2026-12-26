@@ -31,7 +31,7 @@ function selectorList(selector:string,limit=SELECTOR_LIMIT):readonly string[]|un
   return parts;
 }
 function scrollbarParts(selector:string):readonly {host:string;text:string}[]|undefined {
-  const parts=selectorList(selector);if(!parts)return;
+  const parts=selectorList(selector,Infinity);if(!parts)return;
   const hosts:{host:string;text:string}[]=[];
   for(const part of parts){
     const value=part.trim(),match=terminalPseudo.exec(value);
@@ -173,9 +173,9 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
     const was=matches(before,token);
     return (was===undefined||was!==matches(after,token))&&elements.some(element=>matches(element,rest)!==false);
   })));
-  // Without a doctype class and id selectors ignore case, but the SVG output does not.
+  // Without a doctype class and id selectors ignore ASCII case, but the SVG output does not.
   const quirks=root.ownerDocument.compatMode==='BackCompat';
-  const folded=(name:string)=>quirks?name.toLowerCase():name;
+  const folded=(name:string)=>quirks?name.replace(/[A-Z]+/g,part=>part.toLowerCase()):name;
   let hidden:Set<string>|undefined;
   /** The selector to keep, or undefined when no captured node can match. */
   const kept=(selector:string):string|undefined=>{

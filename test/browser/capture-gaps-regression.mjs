@@ -218,6 +218,7 @@ await check('scrollbar-import-layer',async()=>{
 await check('scrollbar-long-list-exclude',async()=>{
  rules.textContent=`.box::-webkit-scrollbar${',.unused-class-name::-webkit-scrollbar'.repeat(500)},[data-other]::-webkit-scrollbar{width:21px}`;root.innerHTML=scrollers+'<div class="secret" style="overflow:hidden">s</div>';
  const snapshot=await capture(root,{exclude:['.secret']}),svg=(await snapshot.toSvg()).value;snapshot.dispose();expect(/21px/.test(svg)&&!/unused-class|data-other/.test(svg),'unused selectors kept');
+ rules.textContent=rules.textContent.replace('.box:','[class="box"]:');for(const exclude of [['.secret'],[]]){const next=await capture(root,{exclude}),value=(await next.toSvg()).value;next.dispose();expect(/21px/.test(value)&&!(exclude.length&&/unused-class/.test(value)),`attribute rule, ${exclude.length} excluded`);}
 });
 const narrow=wide.replace('21px','9px');
 for(const [name,css] of Object.entries({'escaped-strong':`.md\\:w.md\\:w${wide}.box${narrow}`,'escaped-weak':`.md\\:w${wide}.wrap .box${narrow}`,'nesting-weak':`& .box${wide}.box${narrow}`,'nesting-strong':`& .box.box${wide}.box${narrow}`,'scope-strong':`:scope .box${wide}.box${narrow}`}))await check('scrollbar-specificity-'+name,async()=>{
@@ -227,11 +228,11 @@ await check('scrollbar-quirks',async()=>{
  // Without a doctype class selectors ignore case. The capture must run inside that document.
  const page=`<style>.box${wide}</style><div id="t"><div class="Box" style="overflow:scroll;width:100px;height:40px">a</div><div id="side" class="secret" style="overflow:hidden">b</div></div><script type="module">import {capture} from '${location.origin}/dist/index.js';
   const t=document.querySelector('#t'),run=async options=>{try{const s=await capture(t,options),svg=(await s.toSvg()).value;s.dispose();return svg;}catch(e){return e.code??String(e);}};
-  const plain=await run();document.querySelector('style').textContent='.Box${wide}';t.querySelector('.secret').className='box';const same=await run({exclude:['#side']});t.querySelector('#side').className='secret';document.querySelector('style').textContent='.box:not(.SECRET)${wide}';parent.postMessage({mode:document.compatMode,plain,same,secret:await run({exclude:['.secret']})},'*');</script>`;
- const frame=document.createElement('iframe'),url=URL.createObjectURL(new Blob([page],{type:'text/html'}));
+  const plain=await run();document.querySelector('style').textContent='.Box${wide}';t.querySelector('.secret').className='box';const same=await run({exclude:['#side']});document.querySelector('style').textContent='.box:not(.Ü)${wide}';t.querySelector('.Box').className='Box ü';t.querySelector('#side').className='Ü';const other=await run({exclude:['#side']});t.querySelector('.Box').className='Box';t.querySelector('#side').className='secret';document.querySelector('style').textContent='.box:not(.SECRET)${wide}';parent.postMessage({mode:document.compatMode,plain,same,other,secret:await run({exclude:['.secret']})},'*');</script>`;
+ const frame=document.createElement('iframe'),url=URL.createObjectURL(new Blob([page],{type:'text/html;charset=utf-8'}));
  try{
-  const {mode,plain,same,secret}=await new Promise(done=>{addEventListener('message',event=>done(event.data),{once:true});frame.src=url;document.body.append(frame);});
-  expect(mode==='BackCompat',mode);expect(/data-comins-scrollbar="s0"/.test(plain)&&/21px/.test(plain),`rule not kept ${plain.slice(0,80)}`);expect(/21px/.test(same),`shown name ${same.slice(0,80)}`);expect(secret==='UNSUPPORTED_CONTENT',`private name ${secret.slice(0,80)}`);
+  const {mode,plain,same,other,secret}=await new Promise(done=>{addEventListener('message',event=>done(event.data),{once:true});frame.src=url;document.body.append(frame);});
+  expect(mode==='BackCompat',mode);expect(/data-comins-scrollbar="s0"/.test(plain)&&/21px/.test(plain),`rule not kept ${plain.slice(0,80)}`);expect(/21px/.test(same),`shown name ${same.slice(0,80)}`);expect(other==='UNSUPPORTED_CONTENT',`other name ${other.slice(0,80)}`);expect(secret==='UNSUPPORTED_CONTENT',`private name ${secret.slice(0,80)}`);
  }finally{frame.remove();URL.revokeObjectURL(url);}
 });
 await check('scrollbar-broad-rules',async()=>{
@@ -321,17 +322,19 @@ for(const stop of [false,true])await check(`context-lost-canvas${stop?'-abort':'
   await until(()=>!first.width&&!copy.width,'canvas kept');
  }finally{CanvasRenderingContext2D.prototype.drawImage=draw;HTMLCanvasElement.prototype.toBlob=encode;snapshot.dispose();}
 });
-// Every part reuses one source canvas. Resetting it for the next part also resets a loss that no event reported.
-for(const [late,mark] of [[false,false],[true,false],[true,true]])await check(`context-lost-part${late?'-late':''}${mark?'-watermark':''}`,async()=>{
+// Every part reuses one source canvas. Resetting it also resets a loss that no event reported. Some losses show only
+// after the canvas was read.
+for(const [late,mark,unread] of [[false,false],[true,false],[true,true],[true,false,true]])await check(`context-lost-part${late?'-late':''}${mark?'-watermark':''}${unread?'-unread':''}`,async()=>{
  root.innerHTML='<div style="height:20000px;background:#0a0"></div>';const snapshot=await capture(root),draw=CanvasRenderingContext2D.prototype.drawImage;
  // Cropping makes every engine path draw the source in parts.
  const options={size:{kind:'scale',value:.3},crop:{x:0,y:0,width:20,height:19000},...(mark?{watermark:{kind:'text',text:'W',fontSizeRatio:.5}}:{})},size=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,'width');let parts=0,lose=0;
  CanvasRenderingContext2D.prototype.drawImage=function(...args){
   const value=draw.apply(this,args),source=args[0];
+  if(unread&&this.canvas.width===1&&source.finish)source.finish();
   if(!(source instanceof HTMLCanvasElement))delete this.isContextLost;
   else if(this.canvas.width>1&&++parts===lose){
-   let lost=!late,reset=false;queueMicrotask(()=>{lost=!reset;});source.getContext('2d').isContextLost=()=>lost;
-   Object.defineProperty(source,'width',{configurable:true,get(){return size.get.call(this);},set(value){reset=true;lost=false;delete this.width;this.width=value;}});
+   let lost=!late,reset=false;if(unread)source.finish=()=>{lost=!reset;};else queueMicrotask(()=>{lost=!reset;});source.getContext('2d').isContextLost=()=>lost;
+   Object.defineProperty(source,'width',{configurable:true,get(){return size.get.call(this);},set(value){reset=true;lost=false;delete this.finish;delete this.width;this.width=value;}});
   }
   return value;};
  try{

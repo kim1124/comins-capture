@@ -228,12 +228,11 @@ export function createSvgRenderer(doc:Document):SvgRenderer {
        ctx.drawImage(source,x-tile.source.x,y-tile.source.y,width,height,plan.drawRect.x+(x-crop.x)*plan.scaleX,plan.drawRect.y+(y-crop.y)*plan.scaleY,width*plan.scaleX,height*plan.scaleY);
       }
       ctx.restore();
-      // The next part resets the source canvas, which can hide its loss. It is checked again right before that.
-      inheritLoss(canvas,source);
+      // The next part and the release reset the source canvas, which hides a loss that has not been reported yet.
+      await finishDrawing(source);inheritLoss(canvas,source);context.checkpoint();
      }
      if(watermark)await paintWatermark(canvas!,watermark,plan,doc,context);
-     // Releasing the source hides a loss that has not been reported yet.
-     await finishDrawing(source);context.checkpoint();return canvas!;
+     context.checkpoint();return canvas!;
     }catch(error){if(canvas){canvas.width=0;canvas.height=0;}throw error;}
     finally{
      if(canvas)inheritLoss(canvas,source);

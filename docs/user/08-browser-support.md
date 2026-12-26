@@ -6,12 +6,12 @@
 
 Version 0.0.3 adds raster crop, watermarks and restricted block exclusion, and
 fixes failed captures and wrong output in 0.0.2. The results below are for the
-final source on 2026-12-24 unless a row says otherwise. They do not establish
+final source on 2026-12-26 unless a row says otherwise. They do not establish
 support for every browser or stylesheet.
 
 | Environment | Result |
 | --- | --- |
-| Native Safari 27.3.1 (macOS 27.3, DPR 2) | 12 regression suites, 15 resource checks and 7 automatic visual checks passed. Four `content-visibility` cases were checked on the preceding source |
+| Native Safari 27.3.1 (macOS 27.3, DPR 2) | 12 regression suites, 15 resource checks and 7 automatic visual checks passed. The screen was locked, so `crop-watermark` and `native-downscale` used a timer in place of `requestAnimationFrame`, and four `content-visibility` cases were checked on the preceding source |
 | Installed Chrome 159.0.8154.113 (headless, DPR 1 and 2) | 12 regression suites and 7 automatic visual checks passed. The 15 resource checks passed at DPR 2 |
 | Playwright WebKit 27.2 (DPR 1 and 2) | 12 regression suites passed on an earlier source from 2026-12-23; not a substitute for native Safari |
 | Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 12 suites passed. This is from an earlier source on 2026-12-23 and was not rerun after later changes |
