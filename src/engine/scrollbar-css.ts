@@ -133,10 +133,19 @@ function hostOf(part:string):{host:string;pseudo:string}|undefined {
 }
 /** Marks the cloned elements that a selector matched in the source. */
 const scrollbarAttribute='data-comins-scrollbar';
+const unescaped=(text:string)=>text.replace(/\\(?:([\da-f]{1,6})\s?|([^\n\r\f]))/gi,(_,hex,char)=>hex?decode(parseInt(hex,16)):char);
+/** Names that id and class attribute selectors compare with, written like namesIn(). */
+function attributeNames(selector:string):string[] {
+  return (selector.match(attributeTokens)??[]).flatMap(token=>{
+    const [,name,value]=/^\[\s*(?:[^\s|=\]]*\|)?\s*((?:\\(?:[\da-f]{1,6}\s?|[^])|[\w-])+)\s*[~|^$*]?=\s*("(?:[^"\\]|\\[^])*"|'(?:[^'\\]|\\[^])*'|(?:\\(?:[\da-f]{1,6}\s?|[^])|[^\s\]])+)/i.exec(token)??[];
+    const sign={id:'#',class:'.'}[unescaped(name??'').toLowerCase()];
+    return sign?unescaped(value!.replace(/^(["'])([^]*)\1$/,'$2')).split(/\s+/).filter(Boolean).map(word=>sign+word):[];
+  });
+}
 /** Unescaped id and class names written in a selector, including inside functions. */
 function namesIn(selector:string):string[] {
   return Array.from(selector.matchAll(/[#.]((?:\\(?:[\da-f]{1,6}\s?|[^\n\r\f\da-f])|[\w-]|[^\0-\x7f])+)/gi),
-    match=>match[0][0]+match[1]!.replace(/\\(?:([\da-f]{1,6})\s?|([^\n\r\f]))/gi,(_,hex,char)=>hex?decode(parseInt(hex,16)):char));
+    match=>match[0][0]+unescaped(match[1]!));
 }
 
 /** Call-owned traversal; no document cache or retained DOM references. */
@@ -150,6 +159,8 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
   const seen=new Set<string>(),active=new Set<CSSStyleSheet>();
   const tick=()=>{checkpoint();if(++work>250_000)throw new CaptureError('OUTPUT_LIMIT','capture');};
   const matched=(host:string)=>{
+    // One native search rules out most selectors without using up the work limit.
+    try{if(root.querySelector&&!root.matches(host)&&!root.querySelector(host)){tick();return false;}}catch{return true;}
     for(const node of nodes){tick();try{if(node.matches(host))return true;}catch{return true;}}
     return false;
   };
@@ -195,7 +206,7 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
     const text=parts?parts.filter(part=>matched(part.host)).map(part=>part.text).join(','):selector;
     if(!text)return;
     hidden??=new Set(Array.from(privateNames,folded));
-    if(namesIn(text).some(name=>hidden!.has(folded(name)))||text.includes('[')&&(!parts||/[+~](?!=)/.test(text)))throw new CaptureError('UNSUPPORTED_CONTENT','capture');
+    if([...namesIn(text),...attributeNames(text)].some(name=>hidden!.has(folded(name)))||text.includes('[')&&(!parts||/[+~](?!=)/.test(text)))throw new CaptureError('UNSUPPORTED_CONTENT','capture');
     return text;
   };
   const rulesOf=(sheet:CSSStyleSheet):CSSRuleList|undefined=>{try{return sheet.cssRules;}catch{return;}};

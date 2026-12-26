@@ -11,7 +11,7 @@ support for every browser or stylesheet.
 
 | Environment | Result |
 | --- | --- |
-| Native Safari 27.3.1 (macOS 27.3, DPR 2) | 12 regression suites, 15 resource checks and 7 automatic visual checks passed. The screen was locked, so `crop-watermark` and `native-downscale` used a timer in place of `requestAnimationFrame`, and four `content-visibility` cases were checked on the preceding source |
+| Native Safari 27.3.1 (macOS 27.3, DPR 2) | With the screen locked, 11 regression suites, 15 resource checks and 7 automatic visual checks passed. `crop-watermark` and `native-downscale` used a timer in place of `requestAnimationFrame`. In `capture-gaps`, 104 of 108 cases passed and four `content-visibility` cases timed out. Those four passed on the 2026-12-24 source with the screen unlocked |
 | Installed Chrome 159.0.8154.113 (headless, DPR 1 and 2) | 12 regression suites and 7 automatic visual checks passed. The 15 resource checks passed at DPR 2 |
 | Playwright WebKit 27.2 (DPR 1 and 2) | 12 regression suites passed on an earlier source from 2026-12-23; not a substitute for native Safari |
 | Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 12 suites passed. This is from an earlier source on 2026-12-23 and was not rerun after later changes |

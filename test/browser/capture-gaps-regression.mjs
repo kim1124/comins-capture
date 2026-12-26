@@ -215,6 +215,25 @@ await check('scrollbar-import-layer',async()=>{
   for(const html of [scrollers,scrollers+'<div class="box" id="other" style="overflow:scroll;width:100px;height:40px">b</div>']){root.innerHTML=html;const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);}
  }finally{style.remove();URL.revokeObjectURL(url);}
 });
+await check('scrollbar-import-order',async()=>{
+ // An imported rule stays before the rules of the sheet that imports it.
+ const url=URL.createObjectURL(new Blob([`.box${wide}`],{type:'text/css'})),style=document.createElement('style');
+ try{
+  style.textContent=`@import url("${url}") layer(base);.box${wide.replace('21px','9px')}`;const loaded=new Promise(done=>{style.onload=done;});document.head.append(style);await loaded;
+  root.innerHTML=scrollers;const [source,copy]=await scrollbar();expect(source===9&&copy===9,`source ${source} output ${copy}`);
+ }finally{style.remove();URL.revokeObjectURL(url);}
+});
+for(const long of [false,true])await check(`scrollbar-private-attribute${long?'-long':''}`,async()=>{
+ const rest=long?',.unused-class-name::-webkit-scrollbar'.repeat(500):'';root.innerHTML=scrollers.replace('class="box"','class="box" id="PUBLIC"')+'<div class="hidden-name" id="public" style="overflow:hidden">s</div>';
+ for(const [selector,expected] of [['[id="public" i]','UNSUPPORTED_CONTENT'],['[id="pub\\6c ic" i]','UNSUPPORTED_CONTENT'],['[id="PUBLIC"]','none'],['[class~="box"]','none']]){
+  rules.textContent=`${selector}::-webkit-scrollbar${rest}{width:21px}`;let svg='';const found=await code(async()=>{const snapshot=await capture(root,{exclude:['.hidden-name']});svg=(await snapshot.toSvg()).value;snapshot.dispose();});
+  expect(found===expected,`${selector}: ${found}`);expect(!/public/.test(svg),'private id kept');
+ }
+});
+await check('scrollbar-long-list-many-nodes',async()=>{
+ rules.textContent=Array.from({length:600},(_,i)=>`.unused-class-name-${i}::-webkit-scrollbar`).join()+`,.box${wide}`;root.innerHTML=scrollers+'<i></i>'.repeat(600);
+ const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
+});
 await check('scrollbar-long-list-exclude',async()=>{
  rules.textContent=`.box::-webkit-scrollbar${',.unused-class-name::-webkit-scrollbar'.repeat(500)},[data-other]::-webkit-scrollbar{width:21px}`;root.innerHTML=scrollers+'<div class="secret" style="overflow:hidden">s</div>';
  const snapshot=await capture(root,{exclude:['.secret']}),svg=(await snapshot.toSvg()).value;snapshot.dispose();expect(/21px/.test(svg)&&!/unused-class|data-other/.test(svg),'unused selectors kept');
