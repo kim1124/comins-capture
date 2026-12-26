@@ -96,6 +96,7 @@ reviewed source revision is pushed; local preparation is not remote publication.
 - [Release preparation](https://github.com/kim1124/comins-capture/blob/main/docs/development/releasing.md).
 - [Release conditions](https://github.com/kim1124/comins-capture/blob/main/docs/release-readiness.md).
 - [Handoff](https://github.com/kim1124/comins-capture/blob/main/docs/HANDOFF.md).
+- [Verification history](https://github.com/kim1124/comins-capture/blob/main/docs/development/verification-history.md).
 - [Next-version memory](https://github.com/kim1124/comins-capture/blob/main/docs/development/next-version-memory.md).
 
 ## Verification records

@@ -10,7 +10,6 @@
   "bugs": { "url": "https://github.com/kim1124/comins-capture/issues" },
   "keywords": ["comins", "capture", "html", "png", "svg", "paper"],
   "publishConfig": { "access": "public" },
-  "engines": { "node": ">=24" },
   "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
   "files": ["dist", "README.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "docs/README.md", "docs/guide", "docs/user", "docs/ko", "docs/assets"],
   "sideEffects": false,
@@ -27,6 +26,5 @@
     "dev": "npm run build && node scripts/dev-server.mjs",
     "verify": "npm run typecheck && npm run build && npm run test:unit && npm run test:consumer && npm run check:licenses && npm run check:docs"
   },
-  "dependencies": { "@zumer/snapdom": "3.2.0", "magic-bytes.js": "1.13.1" },
-  "devDependencies": { "typescript": "6.0.3" }
+  "devDependencies": { "@zumer/snapdom": "3.2.0", "magic-bytes.js": "1.13.1", "typescript": "6.0.3" }
 }

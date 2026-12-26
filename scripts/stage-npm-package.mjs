@@ -105,7 +105,10 @@ export async function run({env=process.env,args=process.argv.slice(2),packageJso
     const ack=json?.[NAME];
     if(json?.error||!ack||ack.name!==NAME||ack.version!==VERSION||typeof ack.stageId!=='string'||!UUID.test(ack.stageId)){report.reason='invalid_acknowledgement';return finish();}
     report.acknowledgement={name:NAME,version:VERSION,stageId:ack.stageId};
-    report.outcome='success';report.reason='staged';report.sideEffects='staged';return finish();
+    report.sideEffects='staged';
+    // npm only logs a failed provenance setup, and provenance cannot be added after approval.
+    if(!report.oidc.provenanceAutoEnabled){report.outcome='failed';report.reason='provenance_missing';return finish();}
+    report.outcome='success';report.reason='staged';return finish();
   }catch{report.reason=report.sideEffects==='possible'?'internal_error':'preflight_failed';if(report.sideEffects==='possible')report.outcome='unknown';return finish();}
   finally{if(prepared?.workspace)try{await cleanup(prepared.workspace);}catch{/* No raw cleanup errors or paths. */}}
   function finish(){write(JSON.stringify(report)+'\n');return report.outcome==='success'?0:1;}

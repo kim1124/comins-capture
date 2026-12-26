@@ -4,11 +4,11 @@
 
 # 시작하기
 
-0.0.3의 정적 HTML·단일 출력 계약을 설명합니다. Node.js 24 이상과 npm이 필요합니다. [지원 상태](08-browser-support.md)의 브라우저 검증 범위와 제한을 먼저 확인하십시오.
+0.0.3의 정적 HTML·단일 출력 계약을 설명합니다. [지원 상태](08-browser-support.md)의 브라우저 검증 범위와 제한을 먼저 확인하십시오.
 
 ## 저장소에서 실행
 
-저장소 루트에서 실행합니다.
+Node.js 24 이상과 npm이 필요합니다. 저장소 루트에서 실행합니다.
 
 ```sh
 npm ci --ignore-scripts
@@ -33,10 +33,10 @@ HTML을 file URL로 직접 여는 대신 개발 서버를 사용합니다.
 
 ## 별도 애플리케이션에 설치
 
-공개 registry에서 해당 버전이 확인되면 소비 애플리케이션에 정확한 버전을 설치합니다. 그 전에는 관리자가 제공한 패키지 파일을 사용합니다.
+소비 애플리케이션에 설치합니다. 0.0.3부터 함께 설치되는 다른 패키지와 Node.js 버전 조건이 없습니다.
 
 ```sh
-npm install --ignore-scripts comins-capture@0.0.3
+npm install comins-capture
 ```
 
 ESM 패키지의 `comins-capture` 루트에서만 import합니다. 브라우저용 bundler가 이 import를 처리해야 합니다. native script에서 bare import를 바로 사용하지 않으며 저장소 Playground는 자체 import map을 제공합니다. 별도 framework adapter 패키지는 없습니다.

@@ -9,7 +9,8 @@ const env={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'kim1124/comins-capture',GITH
 const pkg={name:'comins-capture',version:'0.0.3'};
 const stageId='00000000-0000-4000-8000-000000000001';
 const success=()=>JSON.stringify({'comins-capture':{name:pkg.name,version:pkg.version,stageId,files:[{path:'private-unused'}]}});
-function execute({stdout=success(),stderr='',exit=0,signal=null,hang=false,spawnError=false,...options}={}){
+const provenance='npm verbose oidc Enabling provenance\n';
+function execute({stdout=success(),stderr=provenance,exit=0,signal=null,hang=false,spawnError=false,...options}={}){
   const output=[],calls=[],kills=[],cleanups=[];
   return run({env,packageJson:pkg,args:['./package-artifact/comins-capture-0.0.3.tgz'],
     prepare:async()=>({workspace:'/owned-runner-temp/unique',artifact:'/artifact/comins-capture-0.0.3.tgz',npmCli:'/official/npm-cli.js',npmVersion:'11.17.0'}),
@@ -35,6 +36,12 @@ test('stage wrapper blocks local, wrong identity/ref/version and nonlocal artifa
     const r=await execute(override);assert.equal(r.code,1);assert.equal(r.report.outcome,'not_started');assert.equal(r.calls.length,0);
   }
   const r=await execute({prepare:async()=>({npmVersion:'11.21.1',workspace:'/owned'})});assert.equal(r.calls.length,0);assert.equal(r.report.reason,'preflight_failed');
+});
+test('a stage without provenance fails but reports the upload',async()=>{
+  for(const stderr of ['','npm verbose oidc Successfully retrieved and set token\nnpm verbose oidc Failed to set provenance with message: synthetic\n']){
+    const r=await execute({stderr});assert.equal(r.code,1);assert.equal(r.report.outcome,'failed');assert.equal(r.report.reason,'provenance_missing');
+    assert.equal(r.report.sideEffects,'staged');assert.equal(r.report.acknowledgement.stageId,stageId);assert.equal(r.report.automaticRetry,false);
+  }
 });
 test('stage wrapper never infers success from exit alone, wrong ack, malformed output or interruption',async()=>{
   for(const stdout of ['{}','{','[]',JSON.stringify({stageId}),success().replace('0.0.3','0.0.2'),success().replace('0.0.3','0.0.4'),success().replace(stageId,'not-an-id')]){

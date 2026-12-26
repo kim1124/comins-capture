@@ -34,7 +34,19 @@ export function correctClonedStyle(source:HTMLElement,clone:HTMLElement):void {
     // WebKit ignores "flow-root list-item". A set align-content has the same effect and keeps the marker.
     else if(display==='list-item'&&style.alignContent==='normal')clone.style.setProperty('align-content','start');
   }
-  // Chromium paints 3D borders with currentcolor lighter than with the same explicit color, and the
-  // computed value does not tell them apart. Equal colors are treated as currentcolor, the default.
+  // An image never scrolls, so a browser may skip these contents in the output. Keep the containment
+  // that the value implies; skipped contents already have the placeholder size as computed size.
+  if(style.getPropertyValue('content-visibility')==='auto'){
+    clone.style.setProperty('content-visibility','visible');
+    const contain=style.getPropertyValue('contain');
+    clone.style.setProperty('contain',/(?:^|\s)(?:size|strict)(?:\s|$)/.test(contain)?'strict':contain.includes('inline-size')?'inline-size layout style paint':'content');
+  }
+  correctBorderColors(style,clone);
+}
+/**
+ * Chromium paints 3D borders with currentcolor lighter than with the same explicit color, and the
+ * computed value does not tell them apart. Equal colors are treated as currentcolor, the default.
+ */
+export function correctBorderColors(style:CSSStyleDeclaration,clone:HTMLElement):void {
   for(const side of SIDES)if(/^(?:inset|outset|groove|ridge)$/.test(style.getPropertyValue(`border-${side}-style`))&&style.getPropertyValue(`border-${side}-color`)===style.color)clone.style.setProperty(`border-${side}-color`,'currentcolor');
 }

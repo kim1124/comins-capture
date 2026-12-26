@@ -9,7 +9,7 @@ for(const [path,pkg] of Object.entries(lock.packages)){
  if(!expected.has(name)||pkg.license!==expected.get(name))throw Error('LICENSE_REVIEW_REQUIRED');
  const manifest=JSON.parse(await readFile(new URL(`../${path}/package.json`,import.meta.url)));
  if(manifest.license!==pkg.license)throw Error('LICENSE_METADATA_MISMATCH');
- console.log(`${name}@${pkg.version}: ${pkg.license}; ${name==='typescript'?'development-only, not bundled':'installed dependency and internal runtime component'}`);
+ console.log(`${name}@${pkg.version}: ${pkg.license}; ${name==='typescript'?'development-only, not bundled':'build input, bundled as an internal runtime component'}`);
 }
 const root=new URL('../',import.meta.url),load=path=>readFile(new URL(path,root),'utf8');
 const inputManifest=JSON.parse(await load('node_modules/@zumer/snapdom/package.json'));

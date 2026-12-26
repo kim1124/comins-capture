@@ -45,7 +45,7 @@ test('only fixed Vs scrollbar collector call is replaced; upstream rule mechanic
  const {code,provenance}=supply.createEngineSupply(original,license,'3.2.0');
  assert.equal(code.split('__cominsScrollbar(t.element,t)').length-1,1);
  assert.equal(code.includes('Vf(t.element?.ownerDocument||document)'),false);
- assert.ok(provenance.modifiedFunctions.includes('Vs'));
+ assert.deepEqual(provenance.modifiedFunctions,['Qt','We','xe','Nn','Vs','Cs','zn','Ls','Rs']);
  const before=ts.createSourceFile('before',original,99,true,1),after=ts.createSourceFile('after',code,99,true,1);
  for(const name of ['yo','Vf']){
   const get=f=>f.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name).getText(f);

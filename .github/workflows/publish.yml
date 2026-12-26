@@ -17,6 +17,10 @@ on:
         description: Exact package.json version to stage after bootstrap
         required: true
         type: string
+      expected-sha:
+        description: Full SHA of the approved main commit, required by stage mode
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -38,6 +42,10 @@ jobs:
       GITLEAKS_ARCHIVE: gitleaks_8.30.1_linux_x64.tar.gz
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
+      - name: Require the approved commit
+        env:
+          EXPECTED_SHA: ${{ inputs.expected-sha }}
+        run: test "$EXPECTED_SHA" = "$GITHUB_SHA"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

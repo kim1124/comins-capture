@@ -45,6 +45,19 @@ async function frameSvg(svg,work){
 }
 async function decode(svg){const image=new Image();image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await image.decode();const canvas=Object.assign(document.createElement('canvas'),{width:image.naturalWidth,height:image.naturalHeight});canvas.getContext('2d').drawImage(image,0,0);return canvas;}
 function ink(canvas){const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;let nonWhite=0,dark=0,red=0,partialAlphaPixels=0;const alphaExamples=[];for(let i=0;i<data.length;i+=4){if(data.slice(i,i+3).some(v=>v!==255))nonWhite++;if(data[i]<100&&data[i+1]<100&&data[i+2]<100)dark++;if(data[i]>120&&data[i+1]<100&&data[i+2]<110)red++;if(data[i+3]!==255){partialAlphaPixels++;if(alphaExamples.length<3)alphaExamples.push({x:i/4%canvas.width,y:Math.floor(i/4/canvas.width),rgba:[...data.slice(i,i+4)]});}}return {nonWhite,dark,red,partialAlphaPixels,alphaExamples};}
+const lostContext=canvas=>canvas.getContext('2d').isContextLost?.()??null;
+/** Evidence for a rare difference. Each part is kept even if a later one fails: images, lost contexts, size and place, what later outputs equal. */
+async function difference(evidence,snapshot){
+ const {first,second,summary}=evidence,attempt=async(name,run)=>{try{summary[name]=await run();}catch(error){summary[name]=`failed ${error.code??error.message}`;}};
+ const pixels=async url=>{const image=new Image();image.src=url;await image.decode();const copy=Object.assign(document.createElement('canvas'),{width:image.naturalWidth,height:image.naturalHeight});try{const context=copy.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0);return context.getImageData(0,0,copy.width,copy.height);}finally{copy.width=copy.height=0;}};
+ await attempt('pixels',async()=>{
+  const a=await pixels(first),b=await pixels(second),size=[a.width,a.height,b.width,b.height];if(a.width!==b.width||a.height!==b.height)return {size};
+  let channels=0,max=0,left=Infinity,top=Infinity,right=-1,bottom=-1;
+  for(let i=0;i<a.data.length;i++){const delta=Math.abs(a.data[i]-b.data[i]);if(!delta)continue;const x=(i>>2)%a.width,y=Math.floor((i>>2)/a.width);channels++;max=Math.max(max,delta);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+  return {size,channels,max,box:channels?[left,top,right,bottom]:null};
+ });
+ summary.later=[];for(let i=0;i<3;i++)await attempt('last',async()=>{const again=(await snapshot.toCanvas()).value;try{const url=again.toDataURL();return url===first?'first':url===second?'second':'other';}finally{again.width=again.height=0;}}).then(()=>{summary.later.push(summary.last);delete summary.last;});
+}
 function makeSource(fixture){
  const source=document.createElement('div');source.style.cssText='position:relative;box-sizing:content-box;width:360px;height:100px;padding:0;border:0;background:#fff;color:#000;font:16px/22px system-ui;'+(fixture.rootStyle??'');
  const parent=document.createElement('div');parent.style.cssText='position:relative;width:360px;height:100px;'+(fixture.parentStyle??'');source.append(parent);
@@ -63,7 +76,7 @@ for(const fixture of cases){
   snapshot=await capture(source);const native=(await snapshot.toSvg()).value,parsed=new DOMParser().parseFromString(native,'image/svg+xml'),root=parsed.documentElement,object=root.querySelector('foreignObject');
   const direct=object?.parentElement===root&&[...object.children].some(child=>child.localName==='div'&&child.namespaceURI==='http://www.w3.org/1999/xhtml')&&CSS.supports('zoom','2');
   const before=leaves.map(leaf=>{const cloned=parsed.getElementById(leaf.id);return {html:cloned.innerHTML,style:cloned.getAttribute('style'),text:cloned.textContent};});
-  raster=(await snapshot.toCanvas()).value;const rasterBefore=raster.toDataURL();raster.width=raster.height=0;raster=undefined;
+  raster=(await snapshot.toCanvas()).value;const rasterBefore=raster.toDataURL(),beforeLost=lostContext(raster);raster.width=raster.height=0;raster=undefined;
   const options={size:{kind:'css',width:240,height:100*2/3},background:'#fff'},svg=(await snapshot.toSvg(options)).value;
   expect(await (await snapshot.toBlob({...options,format:'svg'})).value.text()===svg,'SVG string and Blob differ');
   row.direct=direct;row.source=sourceGeometry;
@@ -81,7 +94,8 @@ for(const fixture of cases){
   image=await decode(svg);images[fixture.name]=image.toDataURL();row.ink=ink(image);
   if(fixture.hidden)expect(row.ink.nonWhite===0&&row.ink.dark===0&&row.ink.red===0,'Hidden text became visible');
   if(fixture.name==='custom-fill')expect(row.ink.red>0&&row.ink.dark===0,'Inherited custom text fill changed');
-  raster=(await snapshot.toCanvas()).value;expect(raster.toDataURL()===rasterBefore,'Raster output changed after SVG serialization');
+  raster=(await snapshot.toCanvas()).value;const rasterAfter=raster.toDataURL();
+  if(rasterAfter!==rasterBefore){row.raster={first:rasterBefore,second:rasterAfter,summary:{contextLost:[beforeLost,lostContext(raster)]}};await difference(row.raster,snapshot);throw Error(`Raster output changed after SVG serialization: ${JSON.stringify(row.raster.summary)}`);}
   expect((await snapshot.toSvg()).value===native,'Native1x SVG changed after output');expect(source.outerHTML===original,'Source DOM changed');
   row.status='pass';
  }catch(error){row.error=error.code??error.message;}

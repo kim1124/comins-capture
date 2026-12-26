@@ -45,15 +45,18 @@ function outsideClip(value,clip,background){
  for(let y=0;y<value.height;y++)for(let x=0;x<value.width;x++){if(x>=clip.x&&x<clip.x+clip.width&&y>=clip.y&&y<clip.y+clip.height)continue;inspected++;const offset=(y*value.width+x)*4;if(background?pixels.slice(offset,offset+4).some(v=>v!==255):pixels[offset+3]!==0)unexpected++;}
  return {inspectedPixels:inspected,unexpectedPixels:unexpected,expected:background?'RGBA 255,255,255,255':'alpha 0'};
 }
+// One-pixel copies of each drawn source and the output show a lost GPU context. They are counted apart from the drawing.
 async function tracked(work,{fault,controller}={}){
- const create=document.createElement,draw=CanvasRenderingContext2D.prototype.drawImage,allocated=[],draws=[];
+ const create=document.createElement,draw=CanvasRenderingContext2D.prototype.drawImage,allocated=[],draws=[],copies=new Set();
  document.createElement=function(...args){const value=create.apply(this,args);if(args[0]==='canvas')allocated.push(value);return value;};
  CanvasRenderingContext2D.prototype.drawImage=function(...args){
-  if(args[0] instanceof HTMLCanvasElement){draws.push({source:{width:args[0].width,height:args[0].height},arguments:args.slice(1)});if(fault==='final-draw')throw Error('authored-final-draw-failure');}
+  if(args[0] instanceof HTMLCanvasElement&&this.canvas.width===1&&this.canvas.height===1)copies.add(this.canvas);
+  else if(args[0] instanceof HTMLCanvasElement){draws.push({source:{width:args[0].width,height:args[0].height},arguments:args.slice(1)});if(fault==='final-draw')throw Error('authored-final-draw-failure');}
   const result=draw.apply(this,args);if(fault==='source-draw-abort'&&(args[0] instanceof HTMLImageElement||args[0] instanceof ImageBitmap))controller.abort();return result;
  };
- try{return {value:await work(),allocated,draws};}
- catch(error){return {error,allocated,draws};}
+ const drawn=()=>allocated.filter(value=>!copies.has(value));
+ try{const value=await work();if(copies.size>draws.length+1||[...copies].some(copy=>copy.width||copy.height))throw Error('One-pixel copy retained');return {value,allocated:drawn(),draws};}
+ catch(error){return {error,allocated:drawn(),draws};}
  finally{document.createElement=create;CanvasRenderingContext2D.prototype.drawImage=draw;}
 }
 async function check(name,work){const row={name,status:'failed'};try{Object.assign(row,await work());row.status='pass';}catch(error){row.error=error.code??error.message;}results.push(row);}
@@ -148,9 +151,9 @@ await check('fractional source uses ceil allocation and actual fractional source
   finally{output.width=output.height=0;}
  }finally{current.dispose();target.remove();}
 });
-for(const [width,height] of [[8192.25,1],[8000,4000.25]])await check(`intermediate OUTPUT_LIMIT ${width}x${height}`,async()=>{
+for(const [width,height,shrunk] of [[8192.25,1,1],[8000,4000.25,50]])await check(`source beyond one Canvas ${width}x${height}`,async()=>{
  const target=document.createElement('div');target.style.cssText=`width:${width}px;height:${height}px;background:#123456`;document.body.append(target);const current=await capture(target),limitDirect=usesDirect((await current.toSvg()).value);
- try{const run=await tracked(()=>current.toCanvas({size:{kind:'pixels',width:100,height:1}}));try{if(limitDirect){expect(run.error?.code==='OUTPUT_LIMIT','Intermediate allocation limit must propagate');expect(run.allocated.length===0,'Oversized intermediate allocated a Canvas');}else{if(run.error)throw run.error;expect(run.allocated.length===1&&run.draws.length===0,'Fallback allocation behavior changed');}return {code:run.error?.code??'unchanged-fallback',allocations:run.allocated.length};}finally{if(run.value?.value)run.value.value.width=run.value.value.height=0;}}
+ try{const run=await tracked(()=>current.toCanvas({size:{kind:'pixels',width:100,height:shrunk}}));try{if(run.error)throw run.error;if(limitDirect){expect(run.draws.length>1&&run.draws.every(({source})=>source.width<=8192&&source.height<=8192&&source.width*source.height<=32_000_000),'Intermediate exceeds the Canvas limit');expect(run.allocated.length===2&&run.allocated.filter(c=>c!==run.value.value).every(c=>!c.width&&!c.height),'Intermediate retained');}else{expect(run.allocated.length===1&&run.draws.length===0,'Fallback allocation behavior changed');}return {parts:run.draws.length,allocations:run.allocated.length};}finally{if(run.value?.value)run.value.value.width=run.value.value.height=0;}}
  finally{current.dispose();target.remove();}
 });
 report.status=results.every(row=>row.status==='pass')?'pass':'failed';report.completedAt=new Date().toISOString();

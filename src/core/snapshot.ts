@@ -1,3 +1,4 @@
+import {contextLost,finishDrawing} from '../output/context-loss.js';
 import {normalizeWatermark,type PreparedWatermark} from '../output/watermark.js';
 import {planLayout,type LayoutPlan,type LayoutOptions,type RasterSize,type SvgSize} from '../geometry/layout.js';
 import type { SvgRenderer, VerifiedSvg } from '../engine/contract.js';
@@ -78,23 +79,33 @@ export function createSnapshot(artifact: VerifiedSvg, engine: SvgRenderer, meta:
   };
   const outputMeta=(mime:string|null,plan:LayoutPlan,crop:boolean,watermark?:PreparedWatermark|null):OutputMeta=>Object.freeze({...meta,...plan.outputSize,mime,unit:plan.unit,contentRect:plan.contentRect,...(crop?{cropRect:plan.cropRect}:{}),...(watermark?{watermarkRect:watermark.box}:{})});
   const serialize=(plan:LayoutPlan,watermark?:PreparedWatermark|null)=>owned!.engine.serialize(owned!.artifact,plan,watermark);
-  async function raster(op:ManagedOperation,plan:LayoutPlan,watermark?:PreparedWatermark|null):Promise<HTMLCanvasElement> {
+  async function raster(op:ManagedOperation,plan:LayoutPlan,watermark?:PreparedWatermark|null,redraw={used:false},finish=false):Promise<HTMLCanvasElement> {
     const area=plan.outputSize;
     if(![area.width,area.height].every(n=>Number.isSafeInteger(n)&&n>0&&n<=8192)||area.width*area.height>32_000_000)
       throw new CaptureError('OUTPUT_LIMIT','output');
-    let canvas:HTMLCanvasElement;
-    try { canvas=await op.wait(()=>owned!.engine.render(owned!.artifact,op,plan,watermark),discardCanvas); }
-    catch(error) {op.checkpoint();if(error instanceof CaptureError&&error.code==='OUTPUT_LIMIT')throw error;throw new CaptureError('ENGINE_FAILED','output');}
-    if(canvas.width!==area.width||canvas.height!==area.height){discardCanvas(canvas);throw new CaptureError('OUTPUT_MISMATCH','output');}
-    return canvas;
+    // Draw once more after a lost GPU context instead of returning a blank image; encoding shares that one redraw.
+    for(;;){
+      let canvas:HTMLCanvasElement;
+      try { canvas=await op.wait(()=>owned!.engine.render(owned!.artifact,op,plan,watermark),discardCanvas); }
+      catch(error) {op.checkpoint();if(error instanceof CaptureError&&['OUTPUT_LIMIT','UNSUPPORTED_ENVIRONMENT'].includes(error.code))throw error;throw new CaptureError('ENGINE_FAILED','output');}
+      if(canvas.width!==area.width||canvas.height!==area.height){discardCanvas(canvas);throw new CaptureError('OUTPUT_MISMATCH','output');}
+      if(finish)try{await op.wait(()=>finishDrawing(canvas));}catch(error){discardCanvas(canvas);throw error;}
+      if(!contextLost(canvas))return canvas;
+      discardCanvas(canvas);if(redraw.used)throw new CaptureError('ENGINE_FAILED','output');redraw.used=true;
+    }
   }
   async function encode(encoding:{format:string;mime:string;quality:number},op:ManagedOperation,plan:LayoutPlan,watermark?:PreparedWatermark|null):Promise<Blob> {
-    const {mime,quality}=encoding,canvas=await raster(op,plan,watermark);
-    try {
-      const blob=await op.wait(()=>new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,mime,quality)));
-      if(!blob||blob.type!==mime)throw new Error();return blob;
-    } catch {op.checkpoint();throw new CaptureError('FORMAT_UNSUPPORTED','output');}
-    finally {if(op.pending)void op.drained().then(()=>discardCanvas(canvas));else discardCanvas(canvas);}
+    const {mime,quality}=encoding,redraw={used:false};
+    for(;;){
+      const canvas=await raster(op,plan,watermark,redraw);let lost=false,encoded=false;
+      try {
+        const blob=await op.wait(()=>new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,mime,quality)));
+        // The loss shows only after encoding has read the canvas.
+        encoded=true;lost=contextLost(canvas);if(lost&&!redraw.used){redraw.used=true;continue;}
+        if(lost||!blob||blob.type!==mime)throw new Error();return blob;
+      } catch {op.checkpoint();throw new CaptureError(lost?'ENGINE_FAILED':'FORMAT_UNSUPPORTED','output');}
+      finally {if(op.pending&&!encoded)void op.drained().then(()=>discardCanvas(canvas));else discardCanvas(canvas);}
+    }
   }
   async function output<T>(options:OperationOptions,run:(op:ManagedOperation)=>Promise<CaptureOutput<T>>,discard?:(value:T)=>void) {
     const op=begin(options);
@@ -124,7 +135,7 @@ export function createSnapshot(artifact: VerifiedSvg, engine: SvgRenderer, meta:
     async toCanvas(options:RasterOptions={}) {
       checkOptions(options,['signal','timeoutMs','watermark',...layoutKeys]);
       const layout=layoutOptions(options),plan=planLayout(source,layout,'raster',meta.capturedDpr),mark=normalizeWatermark(options.watermark),crop=layout.crop!==undefined;
-      return output(options,op=>withWatermark(mark,plan,op,async watermark=>({value:await raster(op,plan,watermark),meta:outputMeta(null,plan,crop,watermark)})),discardCanvas);
+      return output(options,op=>withWatermark(mark,plan,op,async watermark=>({value:await raster(op,plan,watermark,undefined,true),meta:outputMeta(null,plan,crop,watermark)})),discardCanvas);
     },
     async toBlob(options:BlobOptions={}) {
       checkOptions(options,['signal','timeoutMs','format','quality','watermark',...layoutKeys]);const {format,mime,quality}=blobFormat(options);
