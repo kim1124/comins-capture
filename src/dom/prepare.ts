@@ -53,8 +53,10 @@ export async function prepareDom(inspection:DomInspection,resources:ResolvedReso
   const prefix=classPrefix(cloned.flatMap(element=>Array.from(element.classList)));
   const hidden=new Set(inspection.concealed),shown=inspection.nodes.map(node=>node.element).filter(element=>!hidden.has(element));
   const names=(list:Iterable<Element>)=>Array.from(list).flatMap(element=>[...(element.id?['#'+element.id]:[]),...Array.from(element.classList,name=>'.'+name)]);
-  const shownNames=new Set(hidden.size?names(shown):[]);
-  const privateNames=hidden.size?new Set(names(hidden).filter(name=>!shownNames.has(name))):undefined;
+  // Without a doctype names that differ only in case are the same name.
+  const folded=(name:string)=>doc.compatMode==='BackCompat'?name.toLowerCase():name;
+  const shownNames=new Set(hidden.size?names(shown).map(folded):[]);
+  const privateNames=hidden.size?new Set(names(hidden).filter(name=>!shownNames.has(folded(name)))):undefined;
   const clones=new Map<Element,Element>();
   const session=createExtensionSession({scrollbarCss(source){
     if(source!==inspection.root)throw new CaptureError('ENGINE_FAILED','capture');

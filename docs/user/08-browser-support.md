@@ -11,7 +11,7 @@ support for every browser or stylesheet.
 
 | Environment | Result |
 | --- | --- |
-| Native Safari 27.3.1 (macOS 27.3, DPR 2) | 12 regression suites, 15 resource checks and 7 automatic visual checks passed |
+| Native Safari 27.3.1 (macOS 27.3, DPR 2) | 12 regression suites, 15 resource checks and 7 automatic visual checks passed. Four `content-visibility` cases were checked on the preceding source |
 | Installed Chrome 159.0.8154.113 (headless, DPR 1 and 2) | 12 regression suites and 7 automatic visual checks passed. The 15 resource checks passed at DPR 2 |
 | Playwright WebKit 27.2 (DPR 1 and 2) | 12 regression suites passed on an earlier source from 2026-12-23; not a substitute for native Safari |
 | Playwright Chromium 156.0.8078.4 (DPR 1 and 2) | One exact-pixel comparison of an integer crop failed; the rest of the 12 suites passed. This is from an earlier source on 2026-12-23 and was not rerun after later changes |
@@ -49,7 +49,9 @@ Scrollbar styles are taken from top-level rules, nested rules, `@media` and
 are serialized without the condition. Rules that match through ancestors outside the
 capture target also apply. Scrollbar rules inside `@layer`, `@container`, `@scope` or
 `adoptedStyleSheets` are omitted without an error. Rules from `@import … layer()` are
-omitted only when a rule outside a layer matches the same scrollbar part of the same element.
+copied without the layer order. Only specificity and source order decide, so a layered rule with a
+higher specificity or `!important` can differ from the page. On pages whose CSS uses `::before` or
+`::after`, `<q>` always gets `“ ”`, whatever the language or nesting.
 
 Large backgrounds can increase export time. In one comparison on 2026-12-15 with a
 single 16,000,000-byte PNG, the data URI of the temporary raster SVG grew from about 21.35 million to

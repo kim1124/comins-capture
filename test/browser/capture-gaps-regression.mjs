@@ -208,20 +208,16 @@ for(const [name,[css,attributes]] of Object.entries({
  rules.textContent=css;root.innerHTML=scrollers.replace('class="box"',`class="box" ${attributes}`).replace(/class="box" data-x /,'');const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
 });
 await check('scrollbar-import-layer',async()=>{
- // Without its layer the imported rule would win by specificity.
- const url=URL.createObjectURL(new Blob([`div.box${wide.replace('21px','9px')}`],{type:'text/css'})),style=document.createElement('style');
- try{
-  style.textContent=`@import url("${url}") layer(base);.box${wide}`;const loaded=new Promise(done=>{style.onload=done;});document.head.append(style);await loaded;
-  root.innerHTML=scrollers;const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
- }finally{style.remove();URL.revokeObjectURL(url);}
-});
-await check('scrollbar-import-layer-alone',async()=>{
- // Nothing outside the layer styles this scrollbar, and an unrelated rule must not remove the imported one.
+ // A rule for one element must not remove the imported one from another.
  const url=URL.createObjectURL(new Blob([`.box${wide}`],{type:'text/css'})),style=document.createElement('style');
  try{
-  style.textContent=`@import url("${url}") layer(base);.box::-webkit-scrollbar-thumb{background:red}.wrap${wide.replace('21px','9px')}`;const loaded=new Promise(done=>{style.onload=done;});document.head.append(style);await loaded;
-  root.innerHTML=scrollers;const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);
+  style.textContent=`@import url("${url}") layer(base);.box::-webkit-scrollbar-thumb:hover{background:red}.wrap${wide.replace('21px','9px')}#other${wide.replace('21px','9px')}`;const loaded=new Promise(done=>{style.onload=done;});document.head.append(style);await loaded;
+  for(const html of [scrollers,scrollers+'<div class="box" id="other" style="overflow:scroll;width:100px;height:40px">b</div>']){root.innerHTML=html;const [source,copy]=await scrollbar();expect(source===21&&copy===21,`source ${source} output ${copy}`);}
  }finally{style.remove();URL.revokeObjectURL(url);}
+});
+await check('scrollbar-long-list-exclude',async()=>{
+ rules.textContent=`.box::-webkit-scrollbar${',.unused-class-name::-webkit-scrollbar'.repeat(500)},[data-other]::-webkit-scrollbar{width:21px}`;root.innerHTML=scrollers+'<div class="secret" style="overflow:hidden">s</div>';
+ const snapshot=await capture(root,{exclude:['.secret']}),svg=(await snapshot.toSvg()).value;snapshot.dispose();expect(/21px/.test(svg)&&!/unused-class|data-other/.test(svg),'unused selectors kept');
 });
 const narrow=wide.replace('21px','9px');
 for(const [name,css] of Object.entries({'escaped-strong':`.md\\:w.md\\:w${wide}.box${narrow}`,'escaped-weak':`.md\\:w${wide}.wrap .box${narrow}`,'nesting-weak':`& .box${wide}.box${narrow}`,'nesting-strong':`& .box.box${wide}.box${narrow}`,'scope-strong':`:scope .box${wide}.box${narrow}`}))await check('scrollbar-specificity-'+name,async()=>{
@@ -229,13 +225,13 @@ for(const [name,css] of Object.entries({'escaped-strong':`.md\\:w.md\\:w${wide}.
 });
 await check('scrollbar-quirks',async()=>{
  // Without a doctype class selectors ignore case. The capture must run inside that document.
- const page=`<style>.box${wide}</style><div id="t"><div class="Box" style="overflow:scroll;width:100px;height:40px">a</div><div class="secret" style="overflow:hidden">b</div></div><script type="module">import {capture} from '${location.origin}/dist/index.js';
+ const page=`<style>.box${wide}</style><div id="t"><div class="Box" style="overflow:scroll;width:100px;height:40px">a</div><div id="side" class="secret" style="overflow:hidden">b</div></div><script type="module">import {capture} from '${location.origin}/dist/index.js';
   const t=document.querySelector('#t'),run=async options=>{try{const s=await capture(t,options),svg=(await s.toSvg()).value;s.dispose();return svg;}catch(e){return e.code??String(e);}};
-  const plain=await run();document.querySelector('style').textContent='.box:not(.SECRET)${wide}';parent.postMessage({mode:document.compatMode,plain,secret:await run({exclude:['.secret']})},'*');</script>`;
+  const plain=await run();document.querySelector('style').textContent='.Box${wide}';t.querySelector('.secret').className='box';const same=await run({exclude:['#side']});t.querySelector('#side').className='secret';document.querySelector('style').textContent='.box:not(.SECRET)${wide}';parent.postMessage({mode:document.compatMode,plain,same,secret:await run({exclude:['.secret']})},'*');</script>`;
  const frame=document.createElement('iframe'),url=URL.createObjectURL(new Blob([page],{type:'text/html'}));
  try{
-  const {mode,plain,secret}=await new Promise(done=>{addEventListener('message',event=>done(event.data),{once:true});frame.src=url;document.body.append(frame);});
-  expect(mode==='BackCompat',mode);expect(/data-comins-scrollbar="s0"/.test(plain)&&/21px/.test(plain),`rule not kept ${plain.slice(0,80)}`);expect(secret==='UNSUPPORTED_CONTENT',`private name ${secret.slice(0,80)}`);
+  const {mode,plain,same,secret}=await new Promise(done=>{addEventListener('message',event=>done(event.data),{once:true});frame.src=url;document.body.append(frame);});
+  expect(mode==='BackCompat',mode);expect(/data-comins-scrollbar="s0"/.test(plain)&&/21px/.test(plain),`rule not kept ${plain.slice(0,80)}`);expect(/21px/.test(same),`shown name ${same.slice(0,80)}`);expect(secret==='UNSUPPORTED_CONTENT',`private name ${secret.slice(0,80)}`);
  }finally{frame.remove();URL.revokeObjectURL(url);}
 });
 await check('scrollbar-broad-rules',async()=>{
@@ -326,11 +322,10 @@ for(const stop of [false,true])await check(`context-lost-canvas${stop?'-abort':'
  }finally{CanvasRenderingContext2D.prototype.drawImage=draw;HTMLCanvasElement.prototype.toBlob=encode;snapshot.dispose();}
 });
 // Every part reuses one source canvas. Resetting it for the next part also resets a loss that no event reported.
-for(const late of [false,true])await check(`context-lost-part${late?'-late':''}`,async()=>{
+for(const [late,mark] of [[false,false],[true,false],[true,true]])await check(`context-lost-part${late?'-late':''}${mark?'-watermark':''}`,async()=>{
  root.innerHTML='<div style="height:20000px;background:#0a0"></div>';const snapshot=await capture(root),draw=CanvasRenderingContext2D.prototype.drawImage;
  // Cropping makes every engine path draw the source in parts.
- // A late loss of the last part can only show while the watermark loads.
- const options={size:{kind:'scale',value:.3},crop:{x:0,y:0,width:20,height:19000},...(late?{watermark:{kind:'text',text:'W',fontSizeRatio:.5}}:{})},size=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,'width');let parts=0,lose=0;
+ const options={size:{kind:'scale',value:.3},crop:{x:0,y:0,width:20,height:19000},...(mark?{watermark:{kind:'text',text:'W',fontSizeRatio:.5}}:{})},size=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,'width');let parts=0,lose=0;
  CanvasRenderingContext2D.prototype.drawImage=function(...args){
   const value=draw.apply(this,args),source=args[0];
   if(!(source instanceof HTMLCanvasElement))delete this.isContextLost;

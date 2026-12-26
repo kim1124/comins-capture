@@ -59,7 +59,7 @@ export function reversedOffsets(value:string,scale:{x:number;y:number}={x:1,y:1}
 /** Whether a color hides everything behind it. The browser reads it, because oklch() and others stay as written. */
 function opaque(color:string,view:View):boolean {
  if(/^(?:rgb\([^,]+,[^,]+,[^,]+\)|#[\da-f]{3}|#[\da-f]{6})$/i.test(color.trim()))return true;
- if(/currentcolor/i.test(color))return false;
+ if(!color||/currentcolor|^\s*(?:transparent|initial)\s*$/i.test(color))return false;
  const ctx=new view.OffscreenCanvas(1,1).getContext('2d',{willReadFrequently:true});if(!ctx)return false;
  // An unknown color keeps the transparent one.
  ctx.fillStyle='transparent';ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return ctx.getImageData(0,0,1,1).data[3]===255;
@@ -76,6 +76,7 @@ export function adjustShadows(root:Element,mode:ShadowMode,view:View,scale?:{x:n
   if(!value)for(const item of element.classList)value=classes.get(item)?.getPropertyValue(name)||value;
   return value;
  };
+ const colors=new Map<string,boolean>(),solid=(color:string)=>{let value=colors.get(color);if(value===undefined)colors.set(color,value=opaque(color,view));return value;};
  const shadow=(element:Element)=>/\d/.test(read(element,'box-shadow')+read(element,'text-shadow'));
  const set=(value:string)=>!['','none','initial'].includes(value);
  const elements=Array.from(root.getElementsByTagNameNS(HTML,'*')).filter(element=>element.localName!=='style') as HTMLElement[];
@@ -88,7 +89,7 @@ export function adjustShadows(root:Element,mode:ShadowMode,view:View,scale?:{x:n
    const textValue=/\d/.test(text)?reversedOffsets(text,scale):undefined;
    if(textValue)element.style.setProperty('text-shadow',textValue,'important');
    // Only an opaque box under no other effect was reversed exactly in Safari.
-   const boxValue=/\d/.test(box)&&opaque(read(element,'background-color'),view)&&['','1','initial'].includes(read(element,'opacity'))&&(!set(filter)||/^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(filter))?reversedOffsets(box,scale):undefined;
+   const boxValue=/\d/.test(box)&&solid(read(element,'background-color'))&&['','1','initial'].includes(read(element,'opacity'))&&(!set(filter)||/^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(filter))?reversedOffsets(box,scale):undefined;
    if(boxValue)element.style.setProperty('box-shadow',boxValue,'important');
   }
   return;

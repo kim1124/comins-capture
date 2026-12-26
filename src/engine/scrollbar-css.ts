@@ -177,25 +177,13 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
   const quirks=root.ownerDocument.compatMode==='BackCompat';
   const folded=(name:string)=>quirks?name.toLowerCase():name;
   let hidden:Set<string>|undefined;
-  // Every kept host outside a layered import, by scrollbar part. A layered rule must not compete with one.
-  const layeredSheets:CSSStyleSheet[]=[],unlayered=new Map<string,string[]>();let layered=false;
-  const competes=(text:string)=>{
-    let result=false;
-    for(const part of selectorList(text,Infinity)??[]){
-      const target=hostOf(part);if(!target)continue;
-      const name=target.pseudo.replace(/^(::[^:]+).*$/,'$1').toLowerCase(),others=unlayered.get(name)??[];
-      if(!layered)unlayered.set(name,[...others,target.host]);
-      else if(others.length&&nodes.some(node=>matches(node,target.host)&&others.some(host=>matches(node,host))))result=true;
-    }
-    return result;
-  };
   /** The selector to keep, or undefined when no captured node can match. */
   const kept=(selector:string):string|undefined=>{
     const parts=scrollbarParts(selector);
     if(!privateNames)return !parts||parts.some(part=>matched(part.host))?selector:undefined;
     // Without states, a selector with structural or logical pseudo-classes either matches now or never.
     if(!parts){
-      const list=selectorList(selector)?.map(part=>({text:part.trim(),host:hostOf(part)?.host}));
+      const list=selectorList(selector,Infinity)?.map(part=>({text:part.trim(),host:hostOf(part)?.host}));
       if(list?.every(({host})=>host&&!/:(?!(?:is|where|not|has|nth-[a-z-]+|lang|dir)\(|(?:(?:first|last|only)-(?:child|of-type)|root|empty)(?![\w-]))/i.test(host.replace(attributeTokens,'x')))){
         const related=list.filter(({host})=>matched(host!)).map(({text})=>text).join(',');
         if(!related)return;
@@ -241,7 +229,6 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
     // Outside @scope, :scope and a top-level & are the document root, but matches() and querySelectorAll() read them
     // as their element. Only & adds no specificity.
     const text=kept(selector.replace(/"[^"\\]*(?:\\[^][^"\\]*)*"|'[^'\\]*(?:\\[^][^'\\]*)*'|\\[^]|:scope(?![\w-])/gi,token=>token[0]===':'?':root':token).replace(nestingTokens,(token,type)=>token[0]==='&'?(type??'')+':where(:root)':token));if(text===undefined)return;
-    if(competes(text))return;
     // The rename must not change which elements a kept rule matches, and internal
     // attributes exist only in the clone.
     if(dependsOnRename(text)||/data-comins-/i.test(text))throw new CaptureError('UNSUPPORTED_CONTENT','capture');
@@ -258,10 +245,8 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
       tick();const rule=rules[index]!;
       if(rule.type===3){
         const sheet=(rule as CSSImportRule).styleSheet;
-        if(!sheet||sheet.disabled||!applies((rule as CSSImportRule).media?.mediaText)||active.has(sheet))continue;
-        // The layer is lost in the output, so its rules come last and only where nothing competes.
-        if(!layered&&(rule as CSSImportRule).layerName!=null){layeredSheets.push(sheet);continue;}
-        {const nested=rulesOf(sheet);if(nested){active.add(sheet);try{visit(nested,depth+1);}finally{active.delete(sheet);}}}
+        // A layer is lost in the output: the rules apply in their place, by specificity.
+        if(sheet&&!sheet.disabled&&applies((rule as CSSImportRule).media?.mediaText)&&!active.has(sheet)){const nested=rulesOf(sheet);if(nested){active.add(sheet);try{visit(nested,depth+1);}finally{active.delete(sheet);}}}
       }else if(rule.type===4){
         const media=rule as CSSMediaRule;
         if(applies(media.conditionText))visit(media.cssRules,depth+1,parent);
@@ -284,7 +269,5 @@ export function collectScrollbarCss(root:Element,nodes:readonly Element[],checkp
     tick();if(sheet.disabled||!applies(sheet.media?.mediaText))continue;
     const rules=rulesOf(sheet);if(rules){active.add(sheet);try{visit(rules,0);}finally{active.delete(sheet);}}
   }
-  layered=true;
-  for(const sheet of layeredSheets){const rules=rulesOf(sheet);if(rules){active.add(sheet);try{visit(rules,1);}finally{active.delete(sheet);}}}
   return Array.from(seen).join('');
 }

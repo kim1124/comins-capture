@@ -25,7 +25,8 @@ test('installing the package adds no other packages or Node version limits',asyn
 });
 
 // 압축된 엔진 문자열의 import를 오인하지 않도록 구문 트리로 검사한다.
-function externalImports(name,text){
+function externalImports(filePath,text){
+ const name=filePath.replaceAll('\\','/');
  const found=[],file=ts.createSourceFile(name,text,ts.ScriptTarget.ES2022,true);
  const own=target=>ts.isStringLiteralLike(target)&&/^\.\.?\//.test(target.text)&&!path.posix.join(path.posix.dirname(name),target.text).startsWith('..');
  for(const reference of file.typeReferenceDirectives)found.push(reference.fileName);
@@ -42,6 +43,7 @@ function externalImports(name,text){
 }
 test('distributed code imports only its own files',async()=>{
  assert.equal(externalImports('x.js',"import 'a';export * from 'b';import('c');import(d);require('e');import '../f.js';import './g.js'").length,6);
+ assert.deepEqual(externalImports('a\\b\\x.js',"import '../y.js'"),[]);
  assert.equal(externalImports('a/x.d.ts',"/// <reference types=\"a\" />\nimport type {B} from 'b';import C=require('c');declare module 'd'{}type E=import('e').E;type F=typeof import('f');type G=import('../g.js').G;").length,6);
  const files=(await readdir('dist',{recursive:true})).filter(f=>/\.(?:[cm]?js|d\.[cm]?ts)$/.test(f));assert.ok(files.length>20);
  for(const file of files)assert.deepEqual(externalImports(file,await readFile(`dist/${file}`,'utf8')),[],file);

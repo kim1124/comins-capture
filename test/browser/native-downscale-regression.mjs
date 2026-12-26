@@ -45,7 +45,7 @@ function outsideClip(value,clip,background){
  for(let y=0;y<value.height;y++)for(let x=0;x<value.width;x++){if(x>=clip.x&&x<clip.x+clip.width&&y>=clip.y&&y<clip.y+clip.height)continue;inspected++;const offset=(y*value.width+x)*4;if(background?pixels.slice(offset,offset+4).some(v=>v!==255):pixels[offset+3]!==0)unexpected++;}
  return {inspectedPixels:inspected,unexpectedPixels:unexpected,expected:background?'RGBA 255,255,255,255':'alpha 0'};
 }
-// toCanvas() ends with a one-pixel copy that shows a lost GPU context. It is counted apart from the drawing.
+// One-pixel copies of the source and the output show a lost GPU context. They are counted apart from the drawing.
 async function tracked(work,{fault,controller}={}){
  const create=document.createElement,draw=CanvasRenderingContext2D.prototype.drawImage,allocated=[],draws=[],copies=new Set();
  document.createElement=function(...args){const value=create.apply(this,args);if(args[0]==='canvas')allocated.push(value);return value;};
@@ -55,7 +55,7 @@ async function tracked(work,{fault,controller}={}){
   const result=draw.apply(this,args);if(fault==='source-draw-abort'&&(args[0] instanceof HTMLImageElement||args[0] instanceof ImageBitmap))controller.abort();return result;
  };
  const drawn=()=>allocated.filter(value=>!copies.has(value));
- try{const value=await work();if(copies.size>1||[...copies].some(copy=>copy.width||copy.height))throw Error('One-pixel copy retained');return {value,allocated:drawn(),draws};}
+ try{const value=await work();if(copies.size>2||[...copies].some(copy=>copy.width||copy.height))throw Error('One-pixel copy retained');return {value,allocated:drawn(),draws};}
  catch(error){return {error,allocated:drawn(),draws};}
  finally{document.createElement=create;CanvasRenderingContext2D.prototype.drawImage=draw;}
 }

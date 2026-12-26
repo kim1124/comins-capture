@@ -1,7 +1,7 @@
 import {prepareWatermark,appendWatermark,watermarkSvg,type PreparedWatermark} from './watermark.js';
 import type {SvgRenderer,VerifiedSvg} from '../engine/contract.js';
 import type {LayoutPlan} from '../geometry/layout.js';
-import {inheritLoss,watchContext} from './context-loss.js';
+import {finishDrawing,inheritLoss,watchContext} from './context-loss.js';
 import {CaptureError} from '../errors.js';
 import {mapCssUrls} from '../resources/css.js';
 import {decodeImage} from './decode.js';
@@ -231,10 +231,11 @@ export function createSvgRenderer(doc:Document):SvgRenderer {
       // The next part resets the source canvas, which can hide its loss. It is checked again right before that.
       inheritLoss(canvas,source);
      }
-     if(watermark)await paintWatermark(canvas!,watermark,plan,doc,context);context.checkpoint();return canvas!;
+     if(watermark)await paintWatermark(canvas!,watermark,plan,doc,context);
+     // Releasing the source hides a loss that has not been reported yet.
+     await finishDrawing(source);context.checkpoint();return canvas!;
     }catch(error){if(canvas){canvas.width=0;canvas.height=0;}throw error;}
     finally{
-     // A loss can show while the watermark loads, and releasing the source hides it.
      if(canvas)inheritLoss(canvas,source);
      source.width=0;source.height=0;
     }
