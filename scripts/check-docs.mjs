@@ -6,7 +6,7 @@ import {referenceDocs, root, topics} from './reference-docs.mjs';
 
 const read = path => readFile(resolve(root, path), 'utf8');
 const pairs = await referenceDocs();
-const {files}=JSON.parse(await read('package.json'));
+const {files,version}=JSON.parse(await read('package.json'));
 for(const entry of ['README.md','CHANGELOG.md','docs/README.md','docs/guide','docs/user','docs/ko','docs/assets']){
   assert.ok(files.includes(entry),`Missing npm documentation entry: ${entry}`);
 }
@@ -36,9 +36,20 @@ for (const path of paths) {
     if (/^(?:https?:|mailto:)/.test(target)) {
       // 저장소 내 원격 링크도 로컬 대상 존재 여부를 검사한다. 원격 반영 성공은 주장하지 않는다.
       const prefix = 'https://github.com/kim1124/comins-capture/blob/main/';
-      if (target.startsWith(prefix)) await read(target.slice(prefix.length).split('#')[0]);
+      const rawPrefix = 'https://raw.githubusercontent.com/kim1124/comins-capture/main/';
+      if (target.startsWith(rawPrefix)) { await readFile(resolve(root,target.slice(rawPrefix.length))); links++; }
+      if (target.startsWith(prefix)) {
+        const [file, fragment] = target.slice(prefix.length).split('#');
+        const body = await read(file);
+        links++;
+        if (fragment && extname(file)==='.md') {
+          assert.ok(anchors(body).has(decodeURIComponent(fragment)), `${path}: missing anchor`); fragments++;
+        }
+      }
       continue;
     }
+    // npm은 README를 저장소 밖에서 표시하므로 상대 링크가 깨진다.
+    assert.ok(path !== 'README.md' || target.startsWith('#'), `README.md: relative link ${target}`);
     const [file, fragment] = target.split('#');
     const destination = file ? resolve(root,dirname(path),file) : resolve(root,path);
     const local = relative(root,destination).replaceAll('\\','/');
@@ -91,8 +102,8 @@ for (const path of ['docs/guide/output-options.md','docs/user/04-output-options.
 for (const path of ['README.md','docs/guide/getting-started.md','docs/guide/support.md','docs/guide/api.md','docs/development/releasing.md']) {
   assert.doesNotMatch(await read(path), /JIS[^\n]*(?:원문 확인 대기|원문 확인이 남|공식 원문 대조·최종)|원문 대조는 출시 확인 항목/,path);
 }
-const expected = ['Installation','Quick Start','Features','Choose a framework','Guides and API','Run the Playground locally','Browser support and limits','License and support'];
+const expected = [`What's new in ${version}`,'Installation','Quick Start','Choose a framework','Features','Browser support and limits','Documentation','Run the Playground locally','Development','License and support'];
 const headings=[...(await read('README.md')).matchAll(/^## (.+)$/gm)].map(m=>m[1]);
-assert.deepEqual(headings.filter(h=>expected.includes(h)),expected);
+assert.deepEqual(headings,expected);
 for(const [name] of topics) assert.ok((await read('docs/README.md')).includes(`user/${name}.md`) && (await read('docs/README.md')).includes(`ko/${name}.md`));
 console.log(JSON.stringify({pass:true,documents:paths.length,languagePairs:pairs,localLinks:links,anchors:fragments,jsSyntaxExamples:syntaxExamples,tsSyntaxExamples:typedExamples,publicTypes:true,errorCodes:codes.length,paperTables:true,packageLinks:true}));
