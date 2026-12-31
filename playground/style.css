@@ -3,3 +3,56 @@
 header nav{display:flex;gap:20px}header nav a{font-size:13px;font-weight:500}h1{font-size:clamp(30px,4vw,46px)}.intro{margin-bottom:24px}.secondary{margin-top:10px;background:#edf2ef;color:#214c40}.guide{border-top:1px solid #dddcd6;padding-top:30px;margin-top:42px;max-width:100%}.guide h2{font-size:24px}.guide p,.guide li{font-size:14px;line-height:1.8}.guide a{color:#215a47}.guide pre{overflow:auto;background:#183139;color:#f7fbf7;padding:22px;border-radius:10px;line-height:1.7}.guide summary{cursor:pointer;padding:14px 0;font-weight:600}.table-scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}th,td{padding:12px;border-bottom:1px solid #dce2dd;line-height:1.6}th{background:#edf2ef}.skip-link{position:absolute;left:12px;top:-60px;background:white;padding:12px;z-index:5}.skip-link:focus{top:8px}:focus-visible{outline:3px solid #ac6818;outline-offset:3px}@media(max-width:650px){header{flex-wrap:wrap;gap:18px;padding:20px 16px}header span{width:100%}header nav{gap:14px}.guide pre{font-size:12px}}
 
 .check{display:flex;gap:8px;align-items:center}.check input{width:auto;margin:0}input:disabled,select:disabled{opacity:.5}
+
+/* ---------- Docs pane shell (cx-pg-): Comins Docs style ----------
+   Sticky header from 651px. Below 105rem the left navigation and pane controls are hidden
+   and the workspace body uses `display: contents`, so the existing stacked layout stays.
+   Wide desktop: left section navigation | center intro, guide and API | right settings and
+   live result. #target keeps its exact DOM, inline style and 640 x 420 size; the pane
+   wrappers set no inherited text properties. */
+.cx-pg-nav,.cx-pg-aside__bar,.cx-pg-toggle,.cx-pg-resizer{display:none}
+.cx-pg-aside__body{display:contents}
+@media(min-width:651px){header{position:sticky;top:0;z-index:20;max-width:none;padding-inline:max(32px,calc((100% - 1320px) / 2 + 32px));background:rgba(251,250,247,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}
+@media(min-width:90rem){
+ body{--cx-pg-header-h:64px}
+ header{box-sizing:border-box;height:var(--cx-pg-header-h);padding:0 32px;justify-content:flex-start;gap:16px}
+ header>span{margin-left:auto}
+ header nav{display:none}
+ body:has(main[data-cx-pg-nav="collapsed"]) header nav{display:flex}
+ main{--cx-pg-nav-col:var(--cx-pg-nav-w,240px);--cx-pg-aside-default:clamp(520px,43vw,1040px);--cx-pg-aside-col:var(--cx-pg-aside-w,var(--cx-pg-aside-default));max-width:none;padding:28px 32px 48px;display:grid;grid-template-columns:[nav-start] var(--cx-pg-nav-col) [nav-end center-start] minmax(0,1fr) [center-end aside-start] var(--cx-pg-aside-col) [aside-end];grid-template-rows:auto auto auto 1fr;column-gap:32px;align-items:start}
+ main[data-cx-pg-aside="collapsed"]{--cx-pg-aside-col:2.75rem}
+ main[data-cx-pg-nav="collapsed"]{grid-template-columns:[nav-start center-start] minmax(0,1fr) [center-end aside-start] var(--cx-pg-aside-col) [aside-end]}
+ main[data-cx-pg-nav="collapsed"] .cx-pg-nav{display:none}
+ .cx-pg-nav{grid-column:nav;grid-row:1 / -1;position:sticky;top:calc(var(--cx-pg-header-h) + 16px);display:flex;flex-direction:column;gap:4px;min-width:0}
+ .cx-pg-nav .eyebrow{margin:0 10px 10px;color:#687877}
+ .cx-pg-nav a{display:block;padding:10px 12px;border-radius:9px;color:#183139;font-size:14px;font-weight:600;text-decoration:none}
+ .cx-pg-nav a:hover{background:#edf2ef;color:#214c40}
+ .intro{grid-column:center;grid-row:1;min-width:0}
+ #usage{grid-column:center;grid-row:2;min-width:0}
+ #api{grid-column:center;grid-row:3;min-width:0}
+ .intro~.guide{margin-top:24px}
+ .workspace{grid-column:aside;grid-row:1 / -1;position:sticky;top:calc(var(--cx-pg-header-h) + 16px);max-height:calc(100vh - var(--cx-pg-header-h) - 32px);display:flex;flex-direction:column;gap:0;min-width:0;border:1px solid #dddcd6;border-radius:15px;background:#fff;box-shadow:0 18px 40px -28px rgba(5,46,35,.45)}
+ .cx-pg-aside__bar{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;border-bottom:1px solid #dddcd6;border-radius:15px 15px 0 0;background:#f3f6f3}
+ .cx-pg-aside__title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#52636a;font-size:11px;font-weight:700;letter-spacing:2px}
+ .cx-pg-aside__body{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px}
+ main[data-cx-pg-aside="collapsed"] .cx-pg-aside__bar{justify-content:center;padding:6px 0;border-bottom:0;border-radius:15px}
+ main[data-cx-pg-aside="collapsed"] .cx-pg-aside__title{display:none}
+ /* Collapsed: settings, source and output stay mounted at their width off-screen. */
+ main[data-cx-pg-aside="collapsed"] .cx-pg-aside__body{position:absolute;top:0;right:0;width:calc(var(--cx-pg-aside-w,var(--cx-pg-aside-default)) - 2px);height:calc(100vh - var(--cx-pg-header-h) - 32px);visibility:hidden;pointer-events:none}
+ .cx-pg-toggle{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;margin:0;padding:0;border:1px solid #d6d9d4;border-radius:9px;background:#fff;color:#3d5650;cursor:pointer}
+ .cx-pg-toggle:hover{border-color:#467567;color:#214c40}
+ .cx-pg-toggle[aria-expanded="false"]{background:#edf2ef;color:#214c40}
+ .cx-pg-resizer{display:flex;align-items:center;justify-content:center;width:12px;cursor:col-resize;touch-action:none;z-index:15}
+ .cx-pg-resizer::before{content:"";width:3px;height:44px;border-radius:99px;background:#d6d9d4;transition:background .15s,height .15s}
+ .cx-pg-resizer:hover::before,.cx-pg-resizer:focus-visible::before,.cx-pg-resizer.cx-pg-dragging::before{background:#467567;height:72px}
+ .cx-pg-resizer--nav{position:fixed;top:var(--cx-pg-header-h);bottom:0;left:calc(32px + var(--cx-pg-nav-col) + 10px)}
+ .cx-pg-resizer--aside{position:absolute;top:0;bottom:0;left:-22px}
+ main[data-cx-pg-nav="collapsed"] .cx-pg-resizer--nav,main[data-cx-pg-aside="collapsed"] .cx-pg-resizer--aside{display:none}
+ main[data-cx-pg-resizing],main[data-cx-pg-resizing] *{cursor:col-resize!important;user-select:none!important}
+}
+@media(prefers-reduced-motion:reduce){.cx-pg-resizer::before{transition:none}}
+
+/* Keep the fixed 640px capture source intact; only its viewport scrolls. */
+.panels{grid-template-columns:minmax(0,1fr)}
+.panels>article,.source-scroll{min-width:0;max-width:100%}
+@media(max-width:800px){.workspace{grid-template-columns:minmax(0,1fr)}}
