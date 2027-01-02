@@ -409,10 +409,45 @@ async function runCanvasProbe(origin, path, command, signal) {
   }
 }
 
-export function createEvidence(mode) {
+// Diagnostic-only runner allowlist. The Native Safari gate still accepts only macos-26 arm64.
+// Each label must match the hosted runner's reported architecture and macOS major version.
+export const diagnosticRunners = Object.freeze({
+  'macos-26': Object.freeze({runnerArch: 'ARM64', arch: 'arm64', osMajor: 26}),
+  'macos-15-intel': Object.freeze({runnerArch: 'X64', arch: 'x64', osMajor: 15}),
+  'xcode-27': Object.freeze({runnerArch: 'ARM64', arch: 'arm64', osMajor: 27}),
+});
+export const diagnosticRunnerEnv = 'NATIVE_SAFARI_DIAGNOSTIC_RUNNER';
+
+// Returns the expected runner for a mode, or throws before any browser work starts.
+export function checkRunner(mode, env, platform = process.platform, arch = process.arch) {
+  const {GITHUB_ACTIONS, RUNNER_ENVIRONMENT, RUNNER_OS, RUNNER_ARCH, RUNNER_TEMP} = env;
+  const hosted = GITHUB_ACTIONS === 'true' && RUNNER_ENVIRONMENT === 'github-hosted' &&
+    RUNNER_OS === 'macOS' && Boolean(RUNNER_TEMP) && platform === 'darwin';
+  if (mode !== 'canvas-diagnostics') {
+    if (!hosted || RUNNER_ARCH !== 'ARM64' || arch !== 'arm64') {
+      throw new Error('GitHub-hosted macOS arm64 is required');
+    }
+    return {label: 'macos-26', osMajor: 26};
+  }
+  const label = env[diagnosticRunnerEnv];
+  const spec = typeof label === 'string' && Object.hasOwn(diagnosticRunners, label) ? diagnosticRunners[label] : null;
+  if (!spec) throw new Error('Unknown diagnostic runner label');
+  if (!hosted || RUNNER_ARCH !== spec.runnerArch || arch !== spec.arch) {
+    throw new Error('Diagnostic runner does not match its label');
+  }
+  return {label, osMajor: spec.osMajor};
+}
+
+export function matchesOsMajor(osVersion, osMajor) {
+  // Same prefix rule as the prior /^26\./ gate check, parameterized by major version.
+  const match = typeof osVersion === 'string' && /^([1-9]\d*)\./.exec(osVersion);
+  return Boolean(match) && Number(match[1]) === osMajor;
+}
+
+export function createEvidence(mode, runner = 'macos-26') {
   if (mode === 'canvas-diagnostics') {
     return {
-      schema: 1, kind: 'canvas-diagnostics', informational: true, runner: 'macos-26', architecture: process.arch,
+      schema: 1, kind: 'canvas-diagnostics', informational: true, runner, architecture: process.arch,
       // The fixture gate runs on a different runner and session; results are not a same-session comparison.
       comparison: 'separate-runner-and-session', sourceSha256: canvasProbeSha256,
       runs: Object.fromEntries(probeRuns.map(([name]) => [name, {outcome: 'not-run'}])),
@@ -441,7 +476,7 @@ export const stages = {
   },
 };
 const stageNames = {regression: 'fixture', 'canvas-diagnostics': 'canvas-probe'};
-const artifactNames = {
+export const artifactNames = {
   regression: 'native-safari-regression.json', 'canvas-diagnostics': 'native-safari-canvas-diagnostics.json',
 };
 
@@ -457,13 +492,9 @@ async function stopDriver(child, exited) {
 }
 
 async function main(mode) {
-  const {GITHUB_ACTIONS, RUNNER_ENVIRONMENT, RUNNER_OS, RUNNER_ARCH, RUNNER_TEMP, GITHUB_SHA} = process.env;
-  if (GITHUB_ACTIONS !== 'true' || RUNNER_ENVIRONMENT !== 'github-hosted' ||
-      RUNNER_OS !== 'macOS' || RUNNER_ARCH !== 'ARM64' || !RUNNER_TEMP ||
-      process.platform !== 'darwin' || process.arch !== 'arm64') {
-    throw new Error('GitHub-hosted macOS arm64 is required');
-  }
-  const evidence = createEvidence(mode);
+  const {RUNNER_TEMP, GITHUB_SHA} = process.env;
+  const runner = checkRunner(mode, process.env);
+  const evidence = createEvidence(mode, runner.label);
   const abort = new AbortController();
   const cancel = () => abort.abort();
   process.once('SIGTERM', cancel);
@@ -478,7 +509,7 @@ async function main(mode) {
     evidence.osVersion = await get('/usr/bin/sw_vers', ['-productVersion']);
     evidence.osBuild = await get('/usr/bin/sw_vers', ['-buildVersion']);
     evidence.gitSha = await get('/usr/bin/git', ['rev-parse', 'HEAD']);
-    if (!/^26\./.test(evidence.osVersion) || !/^[a-f0-9]{40}$/.test(evidence.gitSha) ||
+    if (!matchesOsMajor(evidence.osVersion, runner.osMajor) || !/^[a-f0-9]{40}$/.test(evidence.gitSha) ||
         evidence.gitSha !== GITHUB_SHA) throw new Error('Unexpected runner OS or checkout');
 
     stage = 'inputs';
@@ -554,6 +585,8 @@ async function main(mode) {
     const probeSummary = Object.entries(evidence.runs)
       .map(([name, result]) => `${name}:${summarizeCanvasProbe(result)}`).join(' ');
     console.log(`Native Safari canvas diagnostics (informational, separate session) ${evidence.outcome} ` +
+      `runner=${evidence.runner} arch=${evidence.architecture} macOS=${evidence.osVersion ?? 'unknown'} ` +
+      `build=${evidence.osBuild ?? 'unknown'} safari=${evidence.safariVersion ?? 'unknown'} ` +
       `cleanup=${evidence.cleanup} ${probeSummary}`);
     // Probe observations never fail this job; only setup, session, or cleanup failures do.
     if (evidence.outcome !== 'completed' || evidence.cleanup !== 'passed') process.exitCode = 1;

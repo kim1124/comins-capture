@@ -42,9 +42,33 @@ These results cover the listed synthetic fixtures on the recorded runner.
 ## Canvas diagnostics
 
 The separate **Native Safari Canvas Diagnostics** job in Verify runs an
-informational canvas probe on its own GitHub-hosted `macos-26` arm64 runner,
-with its own SafariDriver and WebDriver session. It first runs the
-diagnostic-only unit tests, which the Native Safari job does not run:
+informational canvas probe on its own GitHub-hosted runner, with its own
+SafariDriver and WebDriver session. A static matrix runs it on three standard
+labels, and each label has its own check name and artifact:
+
+| Label | Expected architecture and macOS | Check name and artifact |
+| --- | --- | --- |
+| `macos-26` | arm64, macOS 26 | `Native Safari Canvas Diagnostics`, `native-safari-canvas-diagnostics` |
+| `macos-15-intel` | x64, macOS 15 | `... (macos-15-intel)`, `native-safari-canvas-diagnostics-macos-15-intel` |
+| `xcode-27` | arm64, macOS 27 | `... (xcode-27)`, `native-safari-canvas-diagnostics-xcode-27` |
+
+The `macos-26` row keeps the prior check and artifact names. The job passes
+its label in `NATIVE_SAFARI_DIAGNOSTIC_RUNNER`. In diagnostic mode, the script
+accepts only these labels on a GitHub-hosted macOS runner whose `RUNNER_ARCH`,
+Node architecture, and `sw_vers` major version match the label. Any other label
+or mismatch stops before the browser starts. The Native Safari job ignores this
+variable and still requires `macos-26` arm64. The job logs the label, runner
+architecture, machine, and macOS version and build before the tests, and the
+summary line repeats them with the Safari version.
+
+The alternate labels test whether the default canvas path differs on another
+hosted image. They run only the probe. Fixtures run on an alternate label only
+after a separate change, and only if its default variant reads the green
+canvas and encodes a valid PNG. A hosted result on any label does not establish
+native Safari product support on a physical Mac.
+
+The job first runs the diagnostic-only unit tests, which the Native Safari job
+does not run:
 
 ```sh
 node --test test/browser/native-safari-canvas-diagnostics.test.mjs
@@ -70,8 +94,8 @@ status, type of up to 64 characters, and size. `toBlob` stops after 1.5 seconds.
 Errors keep only the DOMException `name` and `code`. Messages and stack traces
 are excluded. Node rebuilds each result from a fixed schema. Unexpected
 values become `invalid-probe`, and WebDriver failures become `probe-error`
-with a fixed error class. The seven-day `native-safari-canvas-diagnostics`
-artifact stores the results under `runs` with the probe source digest,
+with a fixed error class. Each seven-day diagnostic artifact stores the results
+under `runs` with the runner label, probe source digest,
 `comparison: "separate-runner-and-session"`, and the checkout SHA, Safari and
 macOS versions. Probe results do not change the diagnostic job's exit code;
 only runner, session, smoke, or cleanup failures do.
