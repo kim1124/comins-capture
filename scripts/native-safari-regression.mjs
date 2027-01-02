@@ -263,6 +263,7 @@ export function validateResult({text, marker}, fixture) {
 export function selectMode(argv) {
   if (argv.length === 0) return 'regression';
   if (argv.length === 1 && argv[0] === '--canvas-diagnostics') return 'canvas-diagnostics';
+  if (argv.length === 1 && argv[0] === '--intel-regression') return 'intel-regression';
   throw new Error('Unknown arguments');
 }
 
@@ -418,11 +419,22 @@ export const diagnosticRunners = Object.freeze({
 });
 export const diagnosticRunnerEnv = 'NATIVE_SAFARI_DIAGNOSTIC_RUNNER';
 
+// Intel qualification runs the gate's fixture stage on one static hosted label. It reads
+// no label from the environment, and its result never replaces the macos-26 gate.
+export const intelRegressionRunner = Object.freeze({label: 'macos-15-intel', runnerArch: 'X64', arch: 'x64', osMajor: 15});
+
 // Returns the expected runner for a mode, or throws before any browser work starts.
 export function checkRunner(mode, env, platform = process.platform, arch = process.arch) {
   const {GITHUB_ACTIONS, RUNNER_ENVIRONMENT, RUNNER_OS, RUNNER_ARCH, RUNNER_TEMP} = env;
   const hosted = GITHUB_ACTIONS === 'true' && RUNNER_ENVIRONMENT === 'github-hosted' &&
     RUNNER_OS === 'macOS' && Boolean(RUNNER_TEMP) && platform === 'darwin';
+  if (mode === 'intel-regression') {
+    const {label, runnerArch, arch: nodeArch, osMajor} = intelRegressionRunner;
+    if (!hosted || RUNNER_ARCH !== runnerArch || arch !== nodeArch) {
+      throw new Error('GitHub-hosted macOS 15 x64 is required');
+    }
+    return {label, osMajor};
+  }
   if (mode !== 'canvas-diagnostics') {
     if (!hosted || RUNNER_ARCH !== 'ARM64' || arch !== 'arm64') {
       throw new Error('GitHub-hosted macOS arm64 is required');
@@ -453,6 +465,13 @@ export function createEvidence(mode, runner = 'macos-26') {
       runs: Object.fromEntries(probeRuns.map(([name]) => [name, {outcome: 'not-run'}])),
     };
   }
+  if (mode === 'intel-regression') {
+    return {
+      schema: 1, kind: 'intel-regression', qualification: 'baseline', runner: intelRegressionRunner.label,
+      architecture: process.arch, fixtureSha256: {}, distSha256: {},
+      fixtures: Object.fromEntries(fixtures.map(({name}) => [name, {outcome: 'not-run'}])),
+    };
+  }
   return {
     schema: 1, runner: 'macos-26', architecture: process.arch,
     fixtureSha256: {}, distSha256: {},
@@ -470,14 +489,18 @@ export const stages = {
     evidence.outcome = Object.values(evidence.fixtures).every(result => result.outcome === 'passed')
       ? 'passed' : 'fixture-failure';
   },
+  async 'intel-regression'(evidence, origin, command, signal) {
+    await stages.regression(evidence, origin, command, signal);
+  },
   async 'canvas-diagnostics'(evidence, origin, command, signal) {
     for (const [name, path] of probeRuns) evidence.runs[name] = await runCanvasProbe(origin, path, command, signal);
     evidence.outcome = 'completed';
   },
 };
-const stageNames = {regression: 'fixture', 'canvas-diagnostics': 'canvas-probe'};
+const stageNames = {regression: 'fixture', 'intel-regression': 'fixture', 'canvas-diagnostics': 'canvas-probe'};
 export const artifactNames = {
   regression: 'native-safari-regression.json', 'canvas-diagnostics': 'native-safari-canvas-diagnostics.json',
+  'intel-regression': 'native-safari-intel-regression.json',
 };
 
 async function stopDriver(child, exited) {
@@ -593,7 +616,14 @@ async function main(mode) {
     return;
   }
   const summary = Object.entries(evidence.fixtures).map(([name, result]) => `${name}=${result.outcome}`).join(' ');
-  console.log(`Native Safari CI ${evidence.outcome} cleanup=${evidence.cleanup} ${summary}`);
+  if (mode === 'intel-regression') {
+    console.log(`Native Safari Intel regression (baseline qualification) ${evidence.outcome} ` +
+      `runner=${evidence.runner} arch=${evidence.architecture} macOS=${evidence.osVersion ?? 'unknown'} ` +
+      `build=${evidence.osBuild ?? 'unknown'} safari=${evidence.safariVersion ?? 'unknown'} ` +
+      `cleanup=${evidence.cleanup} ${summary}`);
+  } else {
+    console.log(`Native Safari CI ${evidence.outcome} cleanup=${evidence.cleanup} ${summary}`);
+  }
   if (evidence.outcome !== 'passed' || evidence.cleanup !== 'passed') process.exitCode = 1;
 }
 

@@ -63,9 +63,11 @@ summary line repeats them with the Safari version.
 
 The alternate labels test whether the default canvas path differs on another
 hosted image. They run only the probe. Fixtures run on an alternate label only
-after a separate change, and only if its default variant reads the green
-canvas and encodes a valid PNG. A hosted result on any label does not establish
-native Safari product support on a physical Mac.
+through a separate job, and only if its default variant reads the green canvas
+and encodes a valid PNG. `macos-15-intel` meets this condition and has the
+separate job described in
+[Intel baseline qualification](#intel-baseline-qualification). A hosted result
+on any label does not establish native Safari product support on a physical Mac.
 
 The job first runs the diagnostic-only unit tests, which the Native Safari job
 does not run:
@@ -99,3 +101,38 @@ under `runs` with the runner label, probe source digest,
 `comparison: "separate-runner-and-session"`, and the checkout SHA, Safari and
 macOS versions. Probe results do not change the diagnostic job's exit code;
 only runner, session, smoke, or cleanup failures do.
+
+## Intel baseline qualification
+
+The separate **Native Safari Intel Regression (macos-15-intel)** job in Verify
+runs the same 110 Capture gaps, 19 CSS boundary, and 13 exclusion fixture cases
+on the standard GitHub-hosted `macos-15-intel` runner. In diagnostic run
+53227104019, the default canvas variant on this label read all 64 green pixels
+and encoded a PNG with and without the response policy. The `macos-26` and
+`xcode-27` arm64 labels failed the same probe with `InvalidStateError`.
+
+The job uses the Native Safari job's checkout, Node setup, `npm ci`, build,
+timeout, fixture files, manifest, result validation, and strict exit status. It
+has no `continue-on-error` and no matrix. It runs
+`node scripts/native-safari-regression.mjs --intel-regression`. This mode reads
+no label from the environment. It accepts only a GitHub-hosted macOS runner
+whose `RUNNER_ARCH` is `X64`, Node architecture is `x64`, and `sw_vers` major
+version is 15. The default mode still requires `macos-26` arm64.
+
+Before the build, the job runs the Native Safari validation tests and the
+Intel-only tests:
+
+```sh
+node --test test/browser/native-safari-regression.test.mjs test/browser/native-safari-intel-regression.test.mjs
+```
+
+The seven-day `native-safari-intel-regression` artifact contains
+`native-safari-intel-regression.json`. It uses the schema 1 fixture evidence
+with `kind: "intel-regression"`, `qualification: "baseline"`, and
+`runner: "macos-15-intel"`, plus the checkout SHA, architecture, Safari and
+macOS versions and build, file hashes, and fixture reports.
+
+This job qualifies the baseline fixtures on one hosted Intel image. It does not
+replace, waive, or pass the required Native Safari job on `macos-26` arm64,
+which keeps its result. It is not release evidence and does not establish
+native Safari product support.

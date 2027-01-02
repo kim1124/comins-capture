@@ -207,6 +207,7 @@ test('actual macOS major version must match the runner label', () => {
 test('diagnostic evidence and artifacts stay separated by mode and runner label', () => {
   assert.deepEqual(artifactNames, {
     regression: 'native-safari-regression.json', 'canvas-diagnostics': 'native-safari-canvas-diagnostics.json',
+    'intel-regression': 'native-safari-intel-regression.json',
   });
   assert.equal(createEvidence('canvas-diagnostics').runner, 'macos-26');
   assert.equal(createEvidence('canvas-diagnostics', 'macos-15-intel').runner, 'macos-15-intel');
