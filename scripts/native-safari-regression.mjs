@@ -26,6 +26,189 @@ const csp = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 's
 
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+// Diagnostic-only canvas probe. It runs only with --canvas-diagnostics in its own job,
+// runner, and WebDriver session, and never runs with the fixture gate. Both routes serve
+// the same synthetic page; only the Content-Security-Policy response header differs.
+export const probeRoutes = {csp: '/safari-ci-canvas-probe', noCsp: '/safari-ci-canvas-probe-no-csp'};
+const probeRuns = Object.entries(probeRoutes);
+const probePage = '<!doctype html><title>Safari CI canvas probe</title><p id="probe">canvas-probe</p>';
+const probeBlobTimeoutMs = 1_500;
+export const canvasProbeScript = `const [path, blobTimeoutMs, done] = arguments;
+const errorOf = error => ({name: String(error?.name ?? 'Error').slice(0, 64),
+  code: Number.isInteger(error?.code) ? error.code : null});
+const probe = async options => {
+  const result = {context: 'unavailable', error: null, read: null, encode: null, blob: null};
+  let canvas;
+  try {
+    canvas = document.createElement('canvas');
+    canvas.width = 8;
+    canvas.height = 8;
+    const context = options ? canvas.getContext('2d', options) : canvas.getContext('2d');
+    if (!context) return result;
+    result.context = 'available';
+    context.fillStyle = 'rgb(0, 255, 0)';
+    context.fillRect(0, 0, 8, 8);
+    try {
+      const {data} = context.getImageData(0, 0, 8, 8);
+      let matching = 0;
+      for (let index = 0; index + 3 < data.length; index += 4) {
+        if (data[index] === 0 && data[index + 1] === 255 && data[index + 2] === 0 &&
+          data[index + 3] === 255) matching++;
+      }
+      result.read = {error: null, length: data.length, first: Array.from(data.slice(0, 4)), matching};
+    } catch (error) {
+      result.read = {error: errorOf(error)};
+    }
+  } catch (error) {
+    result.error = errorOf(error);
+    return result;
+  }
+  try {
+    const url = canvas.toDataURL('image/png');
+    const comma = typeof url === 'string' ? url.indexOf(',') : -1;
+    result.encode = {error: null, prefix: comma >= 0 && comma < 48 ? url.slice(0, comma + 1) : 'unrecognized',
+      length: typeof url === 'string' ? url.length : 0};
+  } catch (error) {
+    result.encode = {error: errorOf(error)};
+  }
+  result.blob = await new Promise(resolve => {
+    const timer = setTimeout(() => resolve({status: 'timeout'}), blobTimeoutMs);
+    const finish = value => {
+      clearTimeout(timer);
+      resolve(value);
+    };
+    try {
+      canvas.toBlob(blob => finish(blob
+        ? {status: 'blob', type: String(blob.type).slice(0, 64), size: blob.size}
+        : {status: 'null'}), 'image/png');
+    } catch (error) {
+      finish({status: 'error', error: errorOf(error)});
+    }
+  });
+  return result;
+};
+(async () => {
+  if (document.getElementById('probe')?.textContent !== 'canvas-probe' || location.pathname !== path) {
+    return {page: false};
+  }
+  return {page: true, variants: {
+    default: await probe(null),
+    willReadFrequently: await probe({willReadFrequently: true}),
+  }};
+})().then(done, error => done({page: true, scriptError: errorOf(error)}));`;
+const canvasProbeSha256 = createHash('sha256').update(probePage).update('\n').update(canvasProbeScript).digest('hex');
+
+class ProbeSchemaError extends Error {}
+const expect = (condition, reason) => {
+  if (!condition) throw new ProbeSchemaError(reason);
+};
+const hasKeys = (value, keys) => isRecord(value) &&
+  Object.keys(value).sort().join() === [...keys].sort().join();
+const isIntIn = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+const maxEncodedLength = 2 ** 31;
+
+function probeError(value) {
+  expect(hasKeys(value, ['name', 'code']) && typeof value.name === 'string' &&
+    (value.code === null || isIntIn(value.code, 0, 255)), 'invalid-error');
+  // Keep only a DOMException-style name; messages and stacks are never recorded.
+  return {name: /^[A-Za-z]{1,40}$/.test(value.name) ? value.name : 'unclassified', code: value.code};
+}
+
+function probeStep(value, fields) {
+  if (value === null) return null;
+  if (hasKeys(value, ['error'])) {
+    expect(value.error !== null, 'invalid-step');
+    return {error: probeError(value.error)};
+  }
+  expect(hasKeys(value, ['error', ...Object.keys(fields)]) && value.error === null, 'invalid-step');
+  return {error: null, ...Object.fromEntries(Object.entries(fields).map(([key, read]) => [key, read(value[key])]))};
+}
+
+const readFields = {
+  length: value => (expect(isIntIn(value, 0, 4096), 'invalid-read'), value),
+  first: value => (expect(Array.isArray(value) && value.length <= 4 &&
+    value.every(channel => isIntIn(channel, 0, 255)), 'invalid-read'), [...value]),
+  matching: value => (expect(isIntIn(value, 0, 64), 'invalid-read'), value),
+};
+const encodeFields = {
+  // A data URL prefix up to and including the comma; encoded bytes are rejected.
+  prefix: value => (expect(value === 'unrecognized' || (typeof value === 'string' && value.length <= 48 &&
+    /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?(;base64)?,$/.test(value)), 'invalid-encode'), value),
+  length: value => (expect(isIntIn(value, 0, maxEncodedLength), 'invalid-encode'), value),
+};
+
+function probeBlob(value) {
+  if (value === null) return null;
+  expect(isRecord(value), 'invalid-blob');
+  if (value.status === 'null' || value.status === 'timeout') {
+    expect(hasKeys(value, ['status']), 'invalid-blob');
+    return {status: value.status};
+  }
+  if (value.status === 'error') {
+    expect(hasKeys(value, ['status', 'error']), 'invalid-blob');
+    return {status: 'error', error: probeError(value.error)};
+  }
+  expect(value.status === 'blob' && hasKeys(value, ['status', 'type', 'size']) &&
+    typeof value.type === 'string' && value.type.length <= 64 && /^([a-z0-9.+-]+\/[a-z0-9.+-]+)?$/.test(value.type) &&
+    isIntIn(value.size, 0, maxEncodedLength), 'invalid-blob');
+  return {status: 'blob', type: value.type, size: value.size};
+}
+
+function probeVariant(value) {
+  expect(hasKeys(value, ['context', 'error', 'read', 'encode', 'blob']) &&
+    ['available', 'unavailable'].includes(value.context), 'invalid-variant');
+  return {
+    context: value.context,
+    error: value.error === null ? null : probeError(value.error),
+    read: probeStep(value.read, readFields),
+    encode: probeStep(value.encode, encodeFields),
+    blob: probeBlob(value.blob),
+  };
+}
+
+// Rebuilds the browser result from a fixed schema so the artifact stays bounded.
+export function validateCanvasProbe(value) {
+  try {
+    expect(isRecord(value) && typeof value.page === 'boolean', 'invalid-probe-shape');
+    if (!value.page) {
+      expect(hasKeys(value, ['page']), 'invalid-probe-shape');
+      return {outcome: 'page-mismatch'};
+    }
+    if ('scriptError' in value) {
+      expect(hasKeys(value, ['page', 'scriptError']), 'invalid-probe-shape');
+      return {outcome: 'script-error', error: probeError(value.scriptError)};
+    }
+    const names = ['default', 'willReadFrequently'];
+    expect(hasKeys(value, ['page', 'variants']) && hasKeys(value.variants, names), 'invalid-probe-shape');
+    return {outcome: 'observed', variants: Object.fromEntries(names.map(name => [name, probeVariant(value.variants[name])]))};
+  } catch (error) {
+    return {outcome: 'invalid-probe', reason: error instanceof ProbeSchemaError ? error.message : 'invalid-probe-shape'};
+  }
+}
+
+const readState = variant => variant.error?.name ??
+  (variant.context !== 'available' ? 'no-context' : !variant.read ? 'not-read' : variant.read.error?.name ??
+    (variant.read.length === 256 && variant.read.matching === 64 ? 'green' : 'mismatch'));
+
+export function summarizeCanvasProbe(result) {
+  if (result.outcome !== 'observed') return result.outcome;
+  const {default: base, willReadFrequently: frequent} = result.variants;
+  const blob = variant => variant.blob?.status === 'error' ? variant.blob.error.name : variant.blob?.status ?? 'none';
+  const png = variant => variant.encode?.error?.name ?? variant.encode?.length ?? 'none';
+  return `read=${readState(base)}/${readState(frequent)} dataURL=${png(base)}/${png(frequent)} ` +
+    `blob=${blob(base)}/${blob(frequent)}`;
+}
+
+export function responseHeaders(entry) {
+  return {
+    'Content-Type': entry.mime,
+    ...(entry.csp === false ? {} : {'Content-Security-Policy': csp}),
+    'X-Content-Type-Options': 'nosniff',
+    'X-DNS-Prefetch-Control': 'off',
+    'Cache-Control': 'no-store',
+  };
+}
+
 export function validateResult({text, marker}, fixture) {
   if (typeof text !== 'string' || Buffer.byteLength(text) > reportLimit) {
     return {outcome: 'invalid-report', reason: 'invalid-result-size'};
@@ -77,11 +260,34 @@ export function validateResult({text, marker}, fixture) {
   return {outcome: assertionFailed ? 'product-failure' : 'passed', report};
 }
 
-async function serveInputs(evidence) {
+export function selectMode(argv) {
+  if (argv.length === 0) return 'regression';
+  if (argv.length === 1 && argv[0] === '--canvas-diagnostics') return 'canvas-diagnostics';
+  throw new Error('Unknown arguments');
+}
+
+// The regression routes match the prior gate; probe routes exist only in diagnostic mode.
+export function baseRoutes(mode) {
   const routes = new Map([[smokePath, {
     mime: 'text/html; charset=utf-8',
     body: '<!doctype html><title>Safari CI smoke</title><p id="smoke">native-safari</p>',
   }]]);
+  if (mode === 'canvas-diagnostics') {
+    routes.set(probeRoutes.csp, {mime: 'text/html; charset=utf-8', body: probePage});
+    routes.set(probeRoutes.noCsp, {mime: 'text/html; charset=utf-8', body: probePage, csp: false});
+  }
+  return routes;
+}
+
+const serve = routes => createServer((request, response) => {
+  const entry = request.method === 'GET' && routes.get(request.url);
+  if (!entry) return response.writeHead(404).end();
+  response.writeHead(200, responseHeaders(entry)).end(entry.body);
+});
+
+async function serveInputs(evidence, mode) {
+  const routes = baseRoutes(mode);
+  if (mode === 'canvas-diagnostics') return serve(routes);
   async function add(route, path, hashes) {
     const filename = join(root, path);
     if (!(await lstat(filename)).isFile()) throw new Error('Expected regular input file');
@@ -111,17 +317,7 @@ async function serveInputs(evidence) {
   await addRuntime('dist');
   if (!routes.has('/dist/index.js')) throw new Error('Missing runtime entry');
 
-  return createServer((request, response) => {
-    const entry = request.method === 'GET' && routes.get(request.url);
-    if (!entry) return response.writeHead(404).end();
-    response.writeHead(200, {
-      'Content-Type': entry.mime,
-      'Content-Security-Policy': csp,
-      'X-Content-Type-Options': 'nosniff',
-      'X-DNS-Prefetch-Control': 'off',
-      'Cache-Control': 'no-store',
-    }).end(entry.body);
-  });
+  return serve(routes);
 }
 
 async function listen(server) {
@@ -199,6 +395,56 @@ async function checkFixture(fixture, origin, command, signal) {
   return {outcome: 'fixture-timeout', viewport};
 }
 
+const errorClassOf = error => error instanceof WebDriverError ? error.message :
+  ['TimeoutError', 'AbortError', 'SyntaxError', 'TypeError'].includes(error?.name) ? error.name : 'Error';
+
+async function runCanvasProbe(origin, path, command, signal) {
+  try {
+    await command('/url', {url: origin + path}, 25_000);
+    const value = await command('/execute/async', {script: canvasProbeScript, args: [path, probeBlobTimeoutMs]}, 10_000);
+    return validateCanvasProbe(value);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return {outcome: 'probe-error', errorClass: errorClassOf(error)};
+  }
+}
+
+export function createEvidence(mode) {
+  if (mode === 'canvas-diagnostics') {
+    return {
+      schema: 1, kind: 'canvas-diagnostics', informational: true, runner: 'macos-26', architecture: process.arch,
+      // The fixture gate runs on a different runner and session; results are not a same-session comparison.
+      comparison: 'separate-runner-and-session', sourceSha256: canvasProbeSha256,
+      runs: Object.fromEntries(probeRuns.map(([name]) => [name, {outcome: 'not-run'}])),
+    };
+  }
+  return {
+    schema: 1, runner: 'macos-26', architecture: process.arch,
+    fixtureSha256: {}, distSha256: {},
+    fixtures: Object.fromEntries(fixtures.map(({name}) => [name, {outcome: 'not-run'}])),
+  };
+}
+
+// Each mode runs only its own browser stage after the shared session and smoke check.
+export const stages = {
+  async regression(evidence, origin, command, signal) {
+    for (const fixture of fixtures) {
+      evidence.fixtures[fixture.name] = {outcome: 'webdriver-error'};
+      evidence.fixtures[fixture.name] = await checkFixture(fixture, origin, command, signal);
+    }
+    evidence.outcome = Object.values(evidence.fixtures).every(result => result.outcome === 'passed')
+      ? 'passed' : 'fixture-failure';
+  },
+  async 'canvas-diagnostics'(evidence, origin, command, signal) {
+    for (const [name, path] of probeRuns) evidence.runs[name] = await runCanvasProbe(origin, path, command, signal);
+    evidence.outcome = 'completed';
+  },
+};
+const stageNames = {regression: 'fixture', 'canvas-diagnostics': 'canvas-probe'};
+const artifactNames = {
+  regression: 'native-safari-regression.json', 'canvas-diagnostics': 'native-safari-canvas-diagnostics.json',
+};
+
 async function stopDriver(child, exited) {
   if (!child) return;
   child.kill('SIGTERM');
@@ -210,18 +456,14 @@ async function stopDriver(child, exited) {
   }
 }
 
-async function main() {
+async function main(mode) {
   const {GITHUB_ACTIONS, RUNNER_ENVIRONMENT, RUNNER_OS, RUNNER_ARCH, RUNNER_TEMP, GITHUB_SHA} = process.env;
   if (GITHUB_ACTIONS !== 'true' || RUNNER_ENVIRONMENT !== 'github-hosted' ||
       RUNNER_OS !== 'macOS' || RUNNER_ARCH !== 'ARM64' || !RUNNER_TEMP ||
       process.platform !== 'darwin' || process.arch !== 'arm64') {
     throw new Error('GitHub-hosted macOS arm64 is required');
   }
-  const evidence = {
-    schema: 1, runner: 'macos-26', architecture: process.arch,
-    fixtureSha256: {}, distSha256: {},
-    fixtures: Object.fromEntries(fixtures.map(({name}) => [name, {outcome: 'not-run'}])),
-  };
+  const evidence = createEvidence(mode);
   const abort = new AbortController();
   const cancel = () => abort.abort();
   process.once('SIGTERM', cancel);
@@ -240,7 +482,7 @@ async function main() {
         evidence.gitSha !== GITHUB_SHA) throw new Error('Unexpected runner OS or checkout');
 
     stage = 'inputs';
-    server = await serveInputs(evidence);
+    server = await serveInputs(evidence, mode);
     const origin = `http://${host}:${await listen(server)}`;
     stage = 'driver-start';
     const reservation = createServer();
@@ -280,19 +522,12 @@ async function main() {
     }
     evidence.smoke = {outcome: 'passed', viewport: smoke.viewport};
 
-    stage = 'fixture';
-    for (const fixture of fixtures) {
-      evidence.fixtures[fixture.name] = {outcome: 'webdriver-error'};
-      evidence.fixtures[fixture.name] = await checkFixture(fixture, origin, command, abort.signal);
-    }
-    evidence.outcome = Object.values(evidence.fixtures).every(result => result.outcome === 'passed')
-      ? 'passed' : 'fixture-failure';
+    stage = stageNames[mode];
+    await stages[mode](evidence, origin, command, abort.signal);
   } catch (error) {
     evidence.outcome = abort.signal.aborted ? 'cancelled' :
       `${stage}-${error.name === 'TimeoutError' ? 'timeout' : 'error'}`;
-    const errorClass = error instanceof WebDriverError ? error.message :
-      ['TimeoutError', 'AbortError', 'SyntaxError', 'TypeError'].includes(error.name) ? error.name : 'Error';
-    evidence.failure = {stage, errorClass};
+    evidence.failure = {stage, errorClass: errorClassOf(error)};
   } finally {
     evidence.cleanup = 'passed';
     try {
@@ -314,14 +549,23 @@ async function main() {
     process.removeListener('SIGTERM', cancel);
     process.removeListener('SIGINT', cancel);
   }
-  await writeFile(join(RUNNER_TEMP, 'native-safari-regression.json'), JSON.stringify(evidence) + '\n', {flag: 'wx'});
+  await writeFile(join(RUNNER_TEMP, artifactNames[mode]), JSON.stringify(evidence) + '\n', {flag: 'wx'});
+  if (mode === 'canvas-diagnostics') {
+    const probeSummary = Object.entries(evidence.runs)
+      .map(([name, result]) => `${name}:${summarizeCanvasProbe(result)}`).join(' ');
+    console.log(`Native Safari canvas diagnostics (informational, separate session) ${evidence.outcome} ` +
+      `cleanup=${evidence.cleanup} ${probeSummary}`);
+    // Probe observations never fail this job; only setup, session, or cleanup failures do.
+    if (evidence.outcome !== 'completed' || evidence.cleanup !== 'passed') process.exitCode = 1;
+    return;
+  }
   const summary = Object.entries(evidence.fixtures).map(([name, result]) => `${name}=${result.outcome}`).join(' ');
   console.log(`Native Safari CI ${evidence.outcome} cleanup=${evidence.cleanup} ${summary}`);
   if (evidence.outcome !== 'passed' || evidence.cleanup !== 'passed') process.exitCode = 1;
 }
 
 if (import.meta.main) {
-  main().catch(() => {
+  Promise.resolve().then(() => main(selectMode(process.argv.slice(2)))).catch(() => {
     console.error('Native Safari CI setup or evidence write failed');
     process.exitCode = 1;
   });

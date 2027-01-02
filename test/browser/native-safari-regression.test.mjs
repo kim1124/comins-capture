@@ -3,7 +3,9 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import caseManifest from '../../scripts/native-safari-cases.json' with {type: 'json'};
-import {fixtures, validateResult, WebDriverError} from '../../scripts/native-safari-regression.mjs';
+import {
+  baseRoutes, canvasProbeScript, createEvidence, fixtures, probeRoutes, stages, validateResult, WebDriverError,
+} from '../../scripts/native-safari-regression.mjs';
 
 const flat = {caseNames: ['first', 'second']};
 const rows = {...flat, marker: 'cssBoundaryRegression'};
@@ -102,4 +104,44 @@ test('returns product assertion failures with the original completed report', ()
   assert.deepEqual(read(map, null, flat), {outcome: 'product-failure', report: map});
   const report = {status: 'failed', results: [first, {...second, status: 'failed'}]};
   assert.deepEqual(read(report, 'failed'), {outcome: 'product-failure', report});
+});
+
+// A fake WebDriver command records every request made by a mode's browser stage.
+const origin = 'http://127.0.0.1:1';
+const passingObservation = fixture => {
+  const report = fixture.marker
+    ? {status: 'pass', results: fixture.caseNames.map(name => ({name, status: 'pass'}))}
+    : {status: 'passed', ...Object.fromEntries(fixture.caseNames.map(name => [name, 'passed']))};
+  return {text: JSON.stringify(report), marker: fixture.marker ? 'pass' : null};
+};
+const fakeCommand = () => {
+  const calls = [];
+  let url = '';
+  const command = async (path, data) => {
+    calls.push({path, url: data?.url, script: data?.script});
+    if (path === '/url') url = data.url;
+    if (path === '/execute/async') return {page: false};
+    if (path !== '/execute/sync') return null;
+    if (!data.args.length) return {width: 800, height: 600, dpr: 2};
+    return passingObservation(fixtures.find(({name}) => url.endsWith(`/${name}.html`)));
+  };
+  return {calls, command};
+};
+
+test('default regression path keeps the prior schema and never calls the canvas probe', async () => {
+  const evidence = createEvidence('regression');
+  assert.equal(evidence.schema, 1);
+  assert.deepEqual(Object.keys(evidence), ['schema', 'runner', 'architecture', 'fixtureSha256', 'distSha256', 'fixtures']);
+  assert.deepEqual([...baseRoutes('regression').keys()], ['/safari-ci-smoke']);
+  const {calls, command} = fakeCommand();
+  await stages.regression(evidence, origin, command, new AbortController().signal);
+  assert.equal(evidence.outcome, 'passed');
+  assert.deepEqual(calls.filter(({path}) => path === '/url').map(({url}) => url), [
+    `${origin}/test/browser/capture-gaps-regression.html`,
+    `${origin}/css-boundary-regression.html`,
+    `${origin}/exclusion-regression.html`,
+  ]);
+  assert.ok(calls.every(({path, url, script}) => path !== '/execute/async' && script !== canvasProbeScript &&
+    !Object.values(probeRoutes).some(route => url?.endsWith(route))));
+  assert.ok(!('canvasProbe' in evidence));
 });
