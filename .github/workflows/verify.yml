@@ -105,3 +105,124 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run verify
+
+  native-safari:
+    name: Native Safari
+    runs-on: macos-26
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Test Safari result validation
+        run: node --test test/browser/native-safari-regression.test.mjs
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Run native Safari regressions
+        id: safari
+        run: node scripts/native-safari-regression.mjs
+      - name: Upload Safari result evidence
+        if: ${{ !cancelled() && (steps.safari.outcome == 'success' || steps.safari.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-safari-regression
+          path: ${{ runner.temp }}/native-safari-regression.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # Baseline qualification only: the same fixtures, build, validation, and strict exit
+  # status as Native Safari on the static hosted Intel label. It never replaces or
+  # waives the required macos-26 arm64 Native Safari job.
+  native-safari-intel-regression:
+    name: Native Safari Intel Regression (macos-15-intel)
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Record qualification runner
+        shell: bash
+        run: |
+          printf 'label=macos-15-intel runnerArch=%s machine=%s macOS=%s build=%s\n' \
+            "$RUNNER_ARCH" "$(uname -m)" "$(sw_vers -productVersion)" "$(sw_vers -buildVersion)"
+      - name: Test Safari result validation
+        run: node --test test/browser/native-safari-regression.test.mjs test/browser/native-safari-intel-regression.test.mjs
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Run native Safari Intel regressions
+        id: safari
+        run: node scripts/native-safari-regression.mjs --intel-regression
+      - name: Upload Safari Intel result evidence
+        if: ${{ !cancelled() && (steps.safari.outcome == 'success' || steps.safari.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-safari-intel-regression
+          path: ${{ runner.temp }}/native-safari-intel-regression.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # Diagnostic only: a separate runner and WebDriver session that never runs fixtures
+  # and never blocks or passes the Native Safari gate. The static matrix keeps the prior
+  # macos-26 check and artifact names; alternate standard labels get distinct names.
+  native-safari-canvas-diagnostics:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            name: Native Safari Canvas Diagnostics
+            artifact: native-safari-canvas-diagnostics
+          - runner: macos-15-intel
+            name: Native Safari Canvas Diagnostics (macos-15-intel)
+            artifact: native-safari-canvas-diagnostics-macos-15-intel
+          - runner: xcode-27
+            name: Native Safari Canvas Diagnostics (xcode-27)
+            artifact: native-safari-canvas-diagnostics-xcode-27
+    env:
+      NATIVE_SAFARI_DIAGNOSTIC_RUNNER: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Record diagnostic runner
+        shell: bash
+        run: |
+          printf 'label=%s runnerArch=%s machine=%s macOS=%s build=%s\n' \
+            "$NATIVE_SAFARI_DIAGNOSTIC_RUNNER" "$RUNNER_ARCH" "$(uname -m)" \
+            "$(sw_vers -productVersion)" "$(sw_vers -buildVersion)"
+      - name: Test canvas diagnostic validation
+        run: node --test test/browser/native-safari-canvas-diagnostics.test.mjs
+      - name: Run native Safari canvas diagnostics
+        id: canvas
+        run: node scripts/native-safari-regression.mjs --canvas-diagnostics
+      - name: Upload canvas diagnostic evidence
+        if: ${{ !cancelled() && (steps.canvas.outcome == 'success' || steps.canvas.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.temp }}/native-safari-canvas-diagnostics.json
+          if-no-files-found: error
+          retention-days: 7
